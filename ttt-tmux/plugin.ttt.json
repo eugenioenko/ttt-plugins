@@ -11,6 +11,7 @@
     "commands": true,
     "terminal.control": true,
     "events.editor": true,
+    "storage": true,
     "system.env": true,
     "system.exec": ["tmux"]
   }
