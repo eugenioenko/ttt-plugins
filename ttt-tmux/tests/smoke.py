@@ -30,6 +30,7 @@ class Sandbox:
         self.env.update(HOME=str(self.root / "home"), XDG_CONFIG_HOME=str(self.root / "home"),
                         TTT_CONFIG_DIR=str(self.root / "config"), TMUX_TMPDIR=str(self.root), SHELL="/bin/sh")
         self.socket = []
+        self.processes = []
 
     def tmux(self, *args, check=True):
         result = subprocess.run(["tmux", "-u", *self.socket, "-f", "/dev/null", *args],
@@ -40,22 +41,28 @@ class Sandbox:
     def names(self):
         return self.tmux("list-sessions", "-F", "#{session_name}", check=False).splitlines()
 
-    def start(self, script, **env):
+    def start(self, script, show=SHOW, **env):
         self.screen = self.root / "screen.txt"
-        return subprocess.Popen(
+        process = subprocess.Popen(
             [self.binary, "--size", "110x24", "--plugin", str(PLUGIN), "--exec",
-             f"{SHOW}; {script}; screenshot {self.screen}; quit", str(self.root / "workspace")],
+             f"{show}; {script}; screenshot {self.screen}; quit", str(self.root / "workspace")],
             cwd=self.root / "launch", env={**self.env, **env}, stderr=subprocess.PIPE, text=True)
+        self.processes.append(process)
+        return process
 
     def finish(self, process):
         _, err = process.communicate(timeout=30)
         assert process.returncode == 0, err
         return self.screen.read_text()
 
-    def run(self, script, **env):
-        return self.finish(self.start(script, **env))
+    def run(self, script, show=SHOW, **env):
+        return self.finish(self.start(script, show, **env))
 
     def close(self):
+        for process in self.processes:
+            if process.poll() is None:
+                process.kill()
+            process.communicate()
         self.tmux("kill-server", check=False)
         shutil.rmtree(self.root, ignore_errors=True)
 
@@ -193,6 +200,30 @@ def test_kill_all_spares_own_session_and_group(box):
     box.run('wait-for work; exec "Kill All"; wait-for "sessions (1)"; key tab; key enter; wait 1000', **env)
     assert sorted(box.names()) == ["grouped", "host"], box.names()
     box.run('wait-for host; exec "Kill All"; wait-for "No tmux sessions to kill"', **env)
+
+
+def test_kill_all_before_the_panel_renders(box):
+    box.tmux("new-session", "-d", "-s", "host")
+    box.tmux("new-session", "-d", "-s", "work")
+    env = {"TMUX": box.tmux("display-message", "-p", "-t", "host", "#{socket_path},#{pid},0"),
+           "TMUX_PANE": box.tmux("display-message", "-p", "-t", "host", "#{pane_id}")}
+    box.run('exec "Kill All"; wait-for "Kill all tmux sessions"; key tab; key enter; wait 1000',
+            show="wait-for Explore", **env)
+    assert box.names() == ["host"], box.names()
+
+
+def test_rename_does_not_touch_a_reused_session_id(box):
+    box.tmux("new-session", "-d", "-s", "work")
+    ready = box.root / "ready.txt"
+    process = box.start(f'wait-for work; {RENAME}; wait-for "Rename tmux"; screenshot {ready}; wait 2500; '
+                        'key ctrl+a; type renamed; key enter; wait 800')
+    wait_until(ready.exists, "rename dialog did not open")
+    box.tmux("kill-server")
+    wait_until(lambda: not box.names(), "server did not stop")
+    box.tmux("new-session", "-d", "-s", "other")
+    screen = box.finish(process)
+    assert box.names() == ["other"], box.names()
+    assert "has ended" in screen, screen
 
 
 def test_names_match_tmux(box):

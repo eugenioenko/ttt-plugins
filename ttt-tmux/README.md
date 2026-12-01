@@ -17,7 +17,7 @@ Run `tmux: Show Sessions` from the command palette, or open the **tmux** sidebar
 The panel's `⋮` menu has:
 
 - **Refresh** updates the list after changes made outside the panel.
-- **Detach All** closes every tmux tab in this ttt window.
+- **Detach All** closes the tmux tabs you opened in this ttt window. After a plugin reload, close tabs that were already open yourself.
 - **Kill All** ends every session, including ones started outside ttt. It asks first, and skips the session ttt is running in and any that share its window.
 
 `Ctrl+B` toggles the ttt sidebar by default. To send it to tmux, press `Ctrl+K`, then `Ctrl+B`.

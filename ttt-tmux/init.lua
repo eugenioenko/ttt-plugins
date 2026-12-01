@@ -7,6 +7,7 @@ local PANE_FORMAT = "#{pid}:#{session_id} #{pane_id} tag=#{@ttt_tab} #{session_n
 local TAG_ATTEMPTS = 20
 local TAG_INTERVAL_MS = 150
 
+local detected = false
 local socket = nil
 local own_pane = nil
 local sessions = {}
@@ -24,13 +25,17 @@ end
 
 -- Terminal tabs run without TMUX so tmux allows nesting, so every command must
 -- name the server TMUX pointed at or tabs would attach to the default one.
--- sys.env is not available until the plugin has been wired.
+-- sys.env is not available until the plugin has been wired, and commands can
+-- run before the first render, so this runs before the first tmux command.
 local function detect_server()
+  if detected then return end
+  detected = true
   socket = sys.env("TMUX"):match("^(.+),%d+,%-?%d+$")
   own_pane = socket and sys.env("TMUX_PANE")
 end
 
 local function tmux_args(args)
+  detect_server()
   local out = {"-u"}
   if socket then
     out[#out + 1] = "-S"
@@ -121,15 +126,22 @@ local function with_sessions(action)
   end)
 end
 
+local ENDED = "That tmux session has ended"
+
+local function find_session(found, key)
+  for _, session in ipairs(found) do
+    if session.key == key then return session end
+  end
+end
+
 local function with_session(key, action)
   with_sessions(function(found)
-    for _, session in ipairs(found) do
-      if session.key == key then
-        action(session)
-        return
-      end
+    local session = find_session(found, key)
+    if session then
+      action(session)
+    else
+      ttt.notify(ENDED, "warn")
     end
-    ttt.notify("That tmux session has ended", "warn")
   end)
 end
 
@@ -250,6 +262,18 @@ local function kill_all()
   end)
 end
 
+local function finish_rename(draft, err)
+  draft.busy = false
+  if err and draft.open then
+    draft.error = err
+  elseif err then
+    ttt.notify(err, "error")
+  elseif draft.open then
+    ttt.close_dialog()
+  end
+  redraw()
+end
+
 local function submit_rename(draft)
   if draft.busy then return end
   if draft.name:match("^%s*$") then
@@ -264,16 +288,16 @@ local function submit_rename(draft)
   draft.busy, draft.error = true, ""
   -- tmux expands formats in the new name, and #(...) runs a command.
   local name = draft.name:gsub("#", "##")
-  tmux({"rename-session", "-t", draft.session.id, "--", name}, function(_, err)
-    draft.busy = false
-    if err and draft.open then
-      draft.error = err
-    elseif err then
-      ttt.notify(err, "error")
-    elseif draft.open then
-      ttt.close_dialog()
+  load_sessions(function(found, load_err)
+    local session = find_session(found, draft.session.key)
+    if not session then
+      finish_rename(draft, load_err or ENDED)
+      return
     end
-    refresh()
+    tmux({"rename-session", "-t", session.id, "--", name}, function(_, err)
+      finish_rename(draft, err)
+      refresh()
+    end)
   end)
 end
 
@@ -372,7 +396,6 @@ local function render(panel)
   sidebar = panel
   if not loaded then
     loaded = true
-    detect_server()
     refresh()
   end
   panel:vstack({render = render_content})
