@@ -10,7 +10,7 @@ Run `tmux: Show Sessions` from the command palette, or open the **tmux** sidebar
 
 - Click `+` to start a session without the tmux status bar. Existing sessions keep theirs.
 - Click a session to open it.
-- Click `⋯` to open, rename, detach or kill a session.
+- Click `⋮` (`⋯` in older ttt versions) to open, rename, detach or kill a session.
 
 **Detach** closes the session's tab in ttt and leaves the session running. **Kill** ends the session and everything running in it.
 

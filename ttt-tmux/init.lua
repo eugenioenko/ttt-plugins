@@ -380,6 +380,7 @@ local function render_content(panel)
       items = session_items(),
       active = active_key(),
       inset = 1,
+      menu_icon = "⋮",
       node_menu = {
         {label = "Open", command = "open"},
         {label = "Rename", command = "rename"},
