@@ -13,8 +13,12 @@ PLUGIN = Path(__file__).resolve().parents[1] / "init.lua"
 SHOW = 'exec "tmux: Show Sessions"'
 FIRST_ROW = "click 3 6"
 MENU = "click 39 6; wait 200"
-RENAME = MENU + "; key down; key enter"
-DETACH = MENU + "; key down; key down; key enter"
+OPEN_PANEL = MENU + "; key enter"
+OPEN_EDITOR = MENU + "; key down; key enter"
+RENAME = MENU + "; key down; key down; key enter"
+DETACH = MENU + "; key down; key down; key down; key enter"
+DEFAULT_EDITOR = 'exec "Open in Editor by Default"'
+DEFAULT_PANEL = 'exec "Open in Panel by Default"'
 KILL = MENU + "; key up; key enter"
 
 
@@ -102,6 +106,52 @@ def test_open_focuses_existing_tab_and_detach_keeps_session(box):
     screen = box.run(f'wait-for work; {FIRST_ROW}; wait-for "[work]"; {DETACH}; wait 500')
     assert "⏵ work" not in screen and "│ work " in screen, screen
     assert box.names() == ["work"]
+
+
+def test_open_in_moves_the_session(box):
+    box.tmux("new-session", "-d", "-s", "work")
+    in_panel = f'wait-for work; {OPEN_PANEL}; wait-for "[>1]"; wait 500; {FIRST_ROW}; wait 500'
+    screen = box.run(in_panel)
+    assert "[>1]" in screen and "[>2]" not in screen and "⏵ work" not in screen, screen
+
+    ready = box.root / "ready.txt"
+    process = box.start(f'wait-for work; {FIRST_ROW}; wait-for "⏵ work"; wait 500; {OPEN_PANEL}; wait-for "[>1]"; '
+                        f'wait 500; screenshot {ready}; wait 2000')
+    wait_until(ready.exists, "session did not move to the bottom panel")
+    clients = box.tmux("list-clients").splitlines()
+    screen = box.finish(process)
+    assert "⏵ work" not in screen and len(clients) == 1, (clients, screen)
+
+    ready.unlink()
+    process = box.start(f'{in_panel}; {OPEN_EDITOR}; wait-for "⏵ work"; wait 500; '
+                        f'screenshot {ready}; wait 2000')
+    wait_until(ready.exists, "session did not move to an editor tab")
+    clients = box.tmux("list-clients").splitlines()
+    screen = box.finish(process)
+    assert "[>1]" not in screen and len(clients) == 1, (clients, screen)
+    assert box.names() == ["work"]
+
+
+def test_menu_checks_the_default(box):
+    menu = "; wait 300; click 38 2; wait 300"
+    for default, label in ((DEFAULT_PANEL, "Panel"), (DEFAULT_EDITOR, "Editor")):
+        for script in (f'wait-for "No tmux sessions"; {default}{menu}', f'wait-for "No tmux sessions"{menu}'):
+            screen = box.run(script)
+            checked = [line for line in screen.splitlines() if "✓" in line]
+            assert len(checked) == 1 and f"Open in {label} by Default" in checked[0], screen
+
+
+def test_default_location_is_saved(box):
+    box.run(f'wait-for "No tmux sessions"; {DEFAULT_PANEL}; wait-for "open in: Panel"')
+    screen = box.run('wait-for "No tmux sessions"; key enter; wait-for "[>1]"; wait 1000; '
+                     + FIRST_ROW + "; wait 500")
+    assert "[>1]" in screen and "[>2]" not in screen and "⏵" not in screen, screen
+    assert box.names() == ["0"], box.names()
+    screen = box.run(f'wait-for "│ 0 "; {FIRST_ROW}; wait-for "[>1]"; wait 500; {DETACH}; wait 500')
+    assert "⏵" not in screen and "Diagnostics" not in screen, screen
+    assert box.names() == ["0"], box.names()
+    screen = box.run(f'wait-for "│ 0 "; {DEFAULT_EDITOR}; wait-for "open in: Editor"; {FIRST_ROW}; wait-for "⏵ 0"')
+    assert "Diagnostics" not in screen, screen
 
 
 def test_rename_is_literal(box):

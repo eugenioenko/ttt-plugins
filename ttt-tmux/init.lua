@@ -2,10 +2,12 @@ local ttt = require("ttt")
 local sys = require("ttt.system")
 local term = require("ttt.terminal")
 local events = require("ttt.events")
+local storage = require("ttt.storage")
 
 local PANE_FORMAT = "#{pid}:#{session_id} #{pane_id} tag=#{@ttt_tab} #{session_name}"
 local TAG_ATTEMPTS = 20
 local TAG_INTERVAL_MS = 150
+local LOCATION_NAMES = {editor = "Editor", panel = "Panel"}
 
 local detected = false
 local socket = nil
@@ -16,8 +18,10 @@ local loaded = false
 local latest_load = 0
 local tabs = {}
 local created = {}
-local active_path = nil
+local active_terminal = nil
+local default_location = storage.get("location") == "panel" and "panel" or "editor"
 local sidebar = nil
+local sidebar_config
 
 local function redraw()
   if sidebar then sidebar:redraw() end
@@ -93,8 +97,8 @@ local function parse_sessions(output)
 end
 
 local function active_key()
-  for key, id in pairs(tabs) do
-    if active_path == "terminal:" .. id then return key end
+  for key, tab in pairs(tabs) do
+    if tab.id == active_terminal then return key end
   end
 end
 
@@ -155,23 +159,52 @@ local function with_other_session(key, action)
   end)
 end
 
-local function spawn(args, label)
+local function set_default_location(location)
+  local ok, err = pcall(storage.set, "location", location)
+  if not ok then
+    ttt.notify("Could not save the default: " .. tostring(err), "error")
+    return
+  end
+  default_location = location
+  -- ttt copies the menu when it is registered. Only the sidebar is registered
+  -- again because commands would be added twice.
+  ttt.register({sidebar = sidebar_config()})
+  ttt.notify("tmux sessions now open in: " .. LOCATION_NAMES[location])
+  redraw()
+end
+
+local function spawn(args, label, location)
   local id, err = term.spawn({
     shell = "tmux",
     args = tmux_args(args),
     env = {"TMUX"},
-    label = label,
-    location = "editor",
+    label = location == "editor" and label or nil,
+    location = location,
   })
-  if not id then ttt.notify(err, "error") end
-  return id
+  if not id then
+    ttt.notify(err, "error")
+    return nil
+  end
+  return {id = id, location = location}
 end
 
-local function open_session(key)
+-- Without a location, a session that is already open stays where it is.
+local function open_session(key, location)
   with_other_session(key, function(session)
-    if tabs[key] and term.focus(tabs[key]) then return end
-    tabs[key] = spawn({"attach-session", "-t", session.id}, session.name)
+    local tab = tabs[key]
+    if tab and (not location or tab.location == location) and term.focus(tab.id) then return end
+    -- Closing a terminal moves focus, so it has to happen before the spawn.
+    if tab then term.close(tab.id) end
+    tabs[key] = spawn({"attach-session", "-t", session.id}, session.name, location or default_location)
   end)
+end
+
+local function open_in_panel(key)
+  open_session(key, "panel")
+end
+
+local function open_in_editor(key)
+  open_session(key, "editor")
 end
 
 local function wait_for_tag(tag, attempts)
@@ -184,20 +217,20 @@ end
 
 local function new_session()
   local tag = crypto.random_bytes(8)
-  local id = spawn({
+  local tab = spawn({
     "new-session", ";",
     "set-option", "status", "off", ";",
     "set-option", "@ttt_tab", tag,
-  }, "tmux")
-  if not id then return end
-  created[tag] = id
+  }, "tmux", default_location)
+  if not tab then return end
+  created[tag] = tab
   wait_for_tag(tag, TAG_ATTEMPTS)
 end
 
 local function detach_session(key)
-  local id = tabs[key]
+  local tab = tabs[key]
   tabs[key] = nil
-  if not id or not term.close(id) then
+  if not tab or not term.close(tab.id) then
     ttt.notify("This tmux session is not open in ttt")
   end
 end
@@ -220,7 +253,7 @@ end
 
 local function detach_all()
   with_sessions(function()
-    for _, id in pairs(tabs) do term.close(id) end
+    for _, tab in pairs(tabs) do term.close(tab.id) end
     tabs = {}
   end)
 end
@@ -304,9 +337,8 @@ end
 local function render_rename(panel, draft)
   panel:input({
     value = draft.name,
+    placeholder = "Session name",
     autofocus = true,
-    border = true,
-    title = "Name",
     on_change = function(text) draft.name = text end,
     on_submit = function() submit_rename(draft) end,
   })
@@ -323,7 +355,7 @@ local function rename_session(key)
     ttt.open_dialog({
       title = "Rename tmux Session",
       width = 50,
-      height = 5,
+      height = 3,
       on_close = function() draft.open = false end,
       render = function(panel) render_rename(panel, draft) end,
     })
@@ -332,7 +364,8 @@ end
 
 local handlers = {
   activate = open_session,
-  open = open_session,
+  openPanel = open_in_panel,
+  openEditor = open_in_editor,
   rename = rename_session,
   detach = detach_session,
   kill = kill_session,
@@ -346,6 +379,8 @@ end
 -- ttt registers these as global command IDs, so they need the plugin prefix.
 local panel_actions = {
   ["ttt-tmux.refresh"] = refresh,
+  ["ttt-tmux.defaultEditor"] = function() set_default_location("editor") end,
+  ["ttt-tmux.defaultPanel"] = function() set_default_location("panel") end,
   ["ttt-tmux.detachAll"] = detach_all,
   ["ttt-tmux.killAll"] = kill_all,
 }
@@ -382,7 +417,9 @@ local function render_content(panel)
       inset = 1,
       menu_icon = "⋮",
       node_menu = {
-        {label = "Open", command = "open"},
+        {label = "Open in Panel", command = "openPanel"},
+        {label = "Open in Editor", command = "openEditor"},
+        {separator = true},
         {label = "Rename", command = "rename"},
         {label = "Detach", command = "detach"},
         {separator = true},
@@ -402,24 +439,39 @@ local function render(panel)
   panel:vstack({render = render_content})
 end
 
-events.on("tab.change", function(path)
-  active_path = path
+local function set_active_terminal(id)
+  active_terminal = id
   redraw()
-end)
+end
 
-ttt.register({
-  sidebar = {
+-- Older ttt versions reject terminal.change and only report editor tabs.
+if not pcall(events.on, "terminal.change", set_active_terminal) then
+  events.on("tab.change", function(path)
+    set_active_terminal(path:match("^terminal:(.+)$"))
+  end)
+end
+
+function sidebar_config()
+  return {
     title = "tmux",
     icon = {plain = "▣", nerd = "\238\158\149"},
     actions = {
       {label = "Refresh", command = "ttt-tmux.refresh"},
+      {separator = true},
+      {label = "Open in Editor by Default", command = "ttt-tmux.defaultEditor", checked = default_location == "editor"},
+      {label = "Open in Panel by Default", command = "ttt-tmux.defaultPanel", checked = default_location == "panel"},
+      {separator = true},
       {label = "Detach All", command = "ttt-tmux.detachAll"},
       {separator = true},
       {label = "Kill All", command = "ttt-tmux.killAll"},
     },
     on_action = on_panel_action,
     render = render,
-  },
+  }
+end
+
+ttt.register({
+  sidebar = sidebar_config(),
   commands = {
     {id = "ttt-tmux.show", title = "tmux: Show Sessions", handler = function() ttt.focus_panel("sidebar") end},
   },
