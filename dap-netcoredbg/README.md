@@ -25,6 +25,7 @@ Install **NetCoreDbg Debug Adapter** from the Plugins panel, or add this to `~/.
         "command": ["netcoredbg", "--interpreter=vscode"],
         "transport": "stdio",
         "languages": ["csharp"],
+        "overrides": {"evaluateForHovers": true},
         "markers": ["*.csproj", "*.sln"],
         "configurations": [
           {
@@ -42,6 +43,8 @@ Install **NetCoreDbg Debug Adapter** from the Plugins panel, or add this to `~/.
 ```
 
 The plugin keeps an existing `debug.adapters.coreclr` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
+
+The hover override enables runtime value tooltips because NetCoreDbg accepts hover evaluation requests without advertising the capability. It requires a ttt build supporting `debug.adapters.<name>.overrides.evaluateForHovers`; older builds ignore it. Existing installations can add the override to their adapter entry manually.
 
 ## Launch a program
 

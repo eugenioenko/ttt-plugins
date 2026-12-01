@@ -6,6 +6,7 @@ ttt.on_install(function()
     command = {"netcoredbg", "--interpreter=vscode"},
     transport = "stdio",
     languages = {"csharp"},
+    overrides = {evaluateForHovers = true},
     markers = {"*.csproj", "*.sln"},
     configurations = {
       {name = "Launch Example", request = "launch", program = "${workspaceFolder}/bin/Debug/net8.0/Example.dll", cwd = "${workspaceFolder}"},
