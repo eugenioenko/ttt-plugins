@@ -1,6 +1,7 @@
 local ttt = require("ttt")
 local sys = require("ttt.system")
 local term = require("ttt.terminal")
+local events = require("ttt.events")
 
 local PANE_FORMAT = "#{pid}:#{session_id} #{pane_id} tag=#{@ttt_tab} #{session_name}"
 local TAG_ATTEMPTS = 20
@@ -14,6 +15,7 @@ local loaded = false
 local latest_load = 0
 local tabs = {}
 local created = {}
+local active_path = nil
 local sidebar = nil
 
 local function redraw()
@@ -71,7 +73,6 @@ local function parse_sessions(output)
           key = key,
           id = key:match("%$%d+"),
           name = name,
-          tab_id = tag ~= "" and tag or key,
         }
         by_key[key] = session
         found[#found + 1] = session
@@ -86,16 +87,9 @@ local function parse_sessions(output)
   return found
 end
 
--- ttt versions without custom terminal IDs return their own, kept in tabs.
-local function tab_id(session)
-  return tabs[session.key] or session.tab_id
-end
-
 local function active_key()
-  local id = term.active and term.active()
-  if not id then return nil end
-  for _, session in ipairs(sessions) do
-    if tab_id(session) == id then return session.key end
+  for key, id in pairs(tabs) do
+    if active_path == "terminal:" .. id then return key end
   end
 end
 
@@ -149,9 +143,8 @@ local function with_other_session(key, action)
   end)
 end
 
-local function spawn(tab, args, label)
+local function spawn(args, label)
   local id, err = term.spawn({
-    id = tab,
     shell = "tmux",
     args = tmux_args(args),
     env = {"TMUX"},
@@ -164,8 +157,8 @@ end
 
 local function open_session(key)
   with_other_session(key, function(session)
-    if term.focus(tab_id(session)) then return end
-    tabs[key] = spawn(session.tab_id, {"attach-session", "-t", session.id}, session.name)
+    if tabs[key] and term.focus(tabs[key]) then return end
+    tabs[key] = spawn({"attach-session", "-t", session.id}, session.name)
   end)
 end
 
@@ -179,7 +172,7 @@ end
 
 local function new_session()
   local tag = crypto.random_bytes(8)
-  local id = spawn(tag, {
+  local id = spawn({
     "new-session", ";",
     "set-option", "status", "off", ";",
     "set-option", "@ttt_tab", tag,
@@ -190,13 +183,11 @@ local function new_session()
 end
 
 local function detach_session(key)
-  for _, session in ipairs(sessions) do
-    if session.key == key and term.close(tab_id(session)) then
-      tabs[key] = nil
-      return
-    end
+  local id = tabs[key]
+  tabs[key] = nil
+  if not id or not term.close(id) then
+    ttt.notify("This tmux session is not open in ttt")
   end
-  ttt.notify("This tmux session is not open in ttt")
 end
 
 local function kill_confirmed(key)
@@ -216,11 +207,9 @@ local function kill_session(key)
 end
 
 local function detach_all()
-  with_sessions(function(found)
-    for _, session in ipairs(found) do
-      term.close(tab_id(session))
-      tabs[session.key] = nil
-    end
+  with_sessions(function()
+    for _, id in pairs(tabs) do term.close(id) end
+    tabs = {}
   end)
 end
 
@@ -367,7 +356,6 @@ local function render_content(panel)
       items = session_items(),
       active = active_key(),
       inset = 1,
-      menu_icon = "⋮",
       node_menu = {
         {label = "Open", command = "open"},
         {label = "Rename", command = "rename"},
@@ -389,6 +377,11 @@ local function render(panel)
   end
   panel:vstack({render = render_content})
 end
+
+events.on("tab.change", function(path)
+  active_path = path
+  redraw()
+end)
 
 ttt.register({
   sidebar = {

@@ -10,6 +10,7 @@
     "panel.sidebar": true,
     "commands": true,
     "terminal.control": true,
+    "events.editor": true,
     "system.env": true,
     "system.exec": ["tmux"]
   }
