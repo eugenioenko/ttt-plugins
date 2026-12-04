@@ -86,6 +86,8 @@ For manual configuration, add the following to `~/.config/ttt/settings.json`, re
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 These explicit launch options replace defaults normally supplied by the VS Code extension. `BASH_ENV` is empty for the launched script so it does not source a noninteractive shell startup file. If you install the adapter elsewhere, update `command`, `pathBashdb`, and `pathBashdbLib` in both launch recipes.
 
 ## Launch a script

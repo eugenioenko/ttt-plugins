@@ -40,10 +40,12 @@ Install **LLVM LLDB Debug Adapter** from the Plugins panel, or add this to `~/.c
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 The plugin keeps an existing `debug.adapters.lldb-dap` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
 
 ## Launch a program
 
 Compile with debug symbols, for example `cc -g -O0 main.c -o example`. **Configure** in the Debug sidebar writes a **Launch program** target to `.ttt/launch.json`. Change `program` to your binary, set a breakpoint, and choose **Run & Debug**.
 
-For a local process, use `"request": "attach"` with a numeric `pid` and the path to its executable. For a gdbserver endpoint, use `gdb-remote-host` and numeric `gdb-remote-port` with the executable path. **Detach Debugger** releases the process so it can continue running.
+For a local process, use `"request": "attach"` with a numeric `pid` and the path to its executable. For a gdbserver endpoint, use `"attachCommands": ["gdb-remote debug.example:2345"]` with the executable path. This form works with LLVM 18 and newer. **Detach Debugger** releases the process so it can continue running.

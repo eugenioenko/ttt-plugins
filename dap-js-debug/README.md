@@ -53,6 +53,8 @@ Install **JavaScript Debugger** from the Plugins panel, or add this to `~/.confi
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 On Windows, replace `"${socket}"` with `"0"` in both commands. `pwa-node` is the same adapter under the type name older VS Code launch files use. The plugin keeps existing `debug.adapters.node` and `debug.adapters.pwa-node` entries unchanged, and uninstalling it removes only entries it created that you have not edited.
 
 ## Launch a program

@@ -42,6 +42,8 @@ Install **Delve Debug Adapter** from the Plugins panel, or add this to `~/.confi
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 The plugin keeps an existing `debug.adapters.go` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
 
 ## Launch a program

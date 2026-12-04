@@ -37,6 +37,8 @@ Install **Python Debugger** from the Plugins panel, or add this to `~/.config/tt
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 The plugin keeps an existing `debug.adapters.debugpy` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
 
 ## Launch a program

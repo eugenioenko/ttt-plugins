@@ -42,6 +42,8 @@ Install **NetCoreDbg Debug Adapter** from the Plugins panel, or add this to `~/.
 }
 ```
 
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
+
 The plugin keeps an existing `debug.adapters.coreclr` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
 
 The hover override enables runtime value tooltips because NetCoreDbg accepts hover evaluation requests without advertising the capability. It requires a ttt build supporting `debug.adapters.<name>.overrides.evaluateForHovers`; older builds ignore it. Existing installations can add the override to their adapter entry manually.

@@ -14,6 +14,8 @@ unzip -o codelldb-linux-x64.vsix
 
 Keep the extracted layout. Add `~/.local/share/codelldb/extension/adapter` to PATH, or use the absolute path to `extension/adapter/codelldb` as the first item of `command`. Verify with `codelldb --help`.
 
+On Unix, ttt also needs `lsof` to verify the adapter connection. Install it with `sudo apt install lsof` (Debian/Ubuntu), `sudo dnf install lsof` (Fedora), or `sudo pacman -S lsof` (Arch). macOS includes it. Check with `command -v lsof`.
+
 ## Configure ttt
 
 Install **CodeLLDB Debug Adapter** from the Plugins panel, or add this to `~/.config/ttt/settings.json`:
@@ -40,6 +42,8 @@ Install **CodeLLDB Debug Adapter** from the Plugins panel, or add this to `~/.co
   }
 }
 ```
+
+If ttt is running, run **Reload Settings** after saving manual edits to apply the changes.
 
 The plugin keeps an existing `debug.adapters.lldb` entry unchanged, and uninstalling it removes only an entry it created that you have not edited.
 
