@@ -100,6 +100,7 @@ Language packs translate the core interface. Requires TTT 1.12.0 or later. Insta
 
 | Plugin | Languages |
 |---|---|
+| [dap-bash](dap-bash/) | Bash |
 | [dap-codelldb](dap-codelldb/) | C, C++, and Rust |
 | [dap-gdb](dap-gdb/) | C and C++ |
 | [dap-go](dap-go/) | Go |
