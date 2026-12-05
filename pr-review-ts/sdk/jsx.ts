@@ -1,0 +1,60 @@
+import type { ContainerName, NativeProps, Panel, WidgetName, WidgetProps } from "./widgets";
+
+export type Child = Element | string | number | boolean | null | undefined | Child[];
+export type Component<P = {}> = (this: void, props: P & { children?: Child }) => Child;
+export interface Element {
+  type: WidgetName | Component<never>;
+  props: object;
+  children: Child[];
+}
+type Props = { [K in WidgetName]: WidgetProps[K] & (K extends ContainerName ? { children?: Child } : {}) };
+declare global {
+  namespace JSX {
+    type Element = import("./jsx").Element;
+    interface ElementChildrenAttribute { children: {} }
+    interface IntrinsicElements extends Props {}
+  }
+}
+
+export function h(type: Element["type"], props: object | null, ...children: Child[]): Element {
+  // Lua's # operator is undefined for sparse tables; JSX may pass nil children.
+  const compact: Child[] = [];
+  for (let i = 1; i <= select("#", ...children); i++) {
+    const [child] = select(i, ...children);
+    if (child !== undefined && child !== null && child !== false && child !== true) compact.push(child);
+  }
+  return { type, props: props ?? {}, children: compact };
+}
+
+export function Fragment(props: { children?: Child }): Child {
+  return props.children;
+}
+
+function widget<K extends WidgetName>(panel: Panel, name: K, props: NativeProps<K>): void {
+  (panel[name] as (this: Panel, props: NativeProps<K>) => void).call(panel, props);
+}
+
+export function render(panel: Panel, child: Child): void {
+  if (child === undefined || child === null || typeof child === "boolean") return;
+  if (typeof child === "string" || typeof child === "number") {
+    panel.label({ text: String(child) });
+  } else if (Array.isArray(child)) {
+    for (const item of child) render(panel, item);
+  } else if (typeof child.type === "function") {
+    render(panel, child.type({ ...child.props, children: child.children } as never));
+  } else {
+    const name = child.type;
+    if (name === "vstack" || name === "hstack" || name === "box" || name === "scrollview") {
+      widget(panel, name, { ...child.props, render: (p: Panel) => {
+        for (const item of child.children) render(p, item);
+      } });
+    } else {
+      if (child.children.length > 0) error(`${name} does not accept children; use its text or label property`);
+      widget(panel, name, child.props as NativeProps<typeof name>);
+    }
+  }
+}
+
+export function view(component: (this: void, panel: Panel) => Child): (this: void, panel: Panel) => void {
+  return (panel) => render(panel, component(panel));
+}

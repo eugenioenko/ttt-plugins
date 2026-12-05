@@ -1,0 +1,36 @@
+name: Test PR Review TS
+on:
+  push:
+    paths: ['pr-review-ts/**', '.github/workflows/pr-review-ts.yml']
+  pull_request:
+    paths: ['pr-review-ts/**', '.github/workflows/pr-review-ts.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pr-review-ts/package-lock.json
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: eugenioenko/ttt
+          ref: e3d901ad1728fc94d67b4c0bbb09a98471a26972
+          path: .host
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: .host/go.mod
+          cache-dependency-path: .host/go.sum
+      - run: make -C .host build
+      - run: npm ci
+        working-directory: pr-review-ts
+      - run: npm test
+        working-directory: pr-review-ts
+        env:
+          TTT_BIN: ${{ github.workspace }}/.host/bin/ttt
+      - run: git diff --exit-code -- pr-review-ts/init.lua
