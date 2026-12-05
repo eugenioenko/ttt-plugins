@@ -1547,7 +1547,6 @@ local gh = ____github.gh
 local decode = ____github.decode
 local repository = ____github.repository
 local fail = ____github.fail
-local trim = ____github.trim
 local ____ci = require("src.ci")
 local createCI = ____ci.createCI
 local refreshCI = ____ci.refreshCI
@@ -1626,7 +1625,8 @@ function ____exports.openPull(number)
                         failed(diffError)
                         return
                     end
-                    if trim(diff) == "" then
+                    local contentStart = string.find(diff, "%S")
+                    if contentStart == nil then
                         failed("This pull request has no changes to show")
                         return
                     end
@@ -2018,8 +2018,6 @@ return ____exports
  end,
 ["src.review"] = function(...) 
 local ____lualib = require("lualib_bundle")
-local __TS__StringSplit = ____lualib.__TS__StringSplit
-local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__SparseArrayNew = ____lualib.__TS__SparseArrayNew
 local __TS__SparseArrayPush = ____lualib.__TS__SparseArrayPush
 local __TS__SparseArraySpread = ____lualib.__TS__SparseArraySpread
@@ -2221,20 +2219,13 @@ function ____exports.openReview()
                 Fragment,
                 nil,
                 h("label", {text = draft.pr.title, style = "bold"}),
-                h("label", {text = draft.busy and "Message · Read only during submission" or (draft.submitted and "Submitted message" or "Message · Enter adds a line"), style = "muted"})
+                h("label", {text = draft.busy and "Message preview · Read only during submission" or (draft.submitted and "Submitted message preview" or "Message · Enter adds a line"), style = "muted"})
             )
             local ____h_12 = h
             local ____temp_11 = {border = true, height = rows + 2, padding_left = 1, padding_right = 1}
             local ____temp_10
             if draft.busy or draft.submitted then
-                ____temp_10 = h(
-                    "vstack",
-                    nil,
-                    __TS__ArrayMap(
-                        __TS__StringSplit(draft.message, "\n"),
-                        function(____, line) return h("label", {text = line}) end
-                    )
-                )
+                ____temp_10 = h("markdown", {text = draft.message})
             else
                 ____temp_10 = h(
                     "input",

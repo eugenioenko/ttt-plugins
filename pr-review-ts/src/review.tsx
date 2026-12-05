@@ -85,9 +85,9 @@ export function openReview() {
     render: view(panel => {
       const [, height] = panel.size(), rows = Math.max(1, Math.min(6, height - 8));
       return <>
-        <label text={draft.pr.title} style="bold" /><label text={draft.busy ? "Message · Read only during submission" : draft.submitted ? "Submitted message" : "Message · Enter adds a line"} style="muted" />
+        <label text={draft.pr.title} style="bold" /><label text={draft.busy ? "Message preview · Read only during submission" : draft.submitted ? "Submitted message preview" : "Message · Enter adds a line"} style="muted" />
         <box border height={rows + 2} padding_left={1} padding_right={1}>
-          {draft.busy || draft.submitted ? <vstack>{draft.message.split("\n").map(line => <label text={line} />)}</vstack> :
+          {draft.busy || draft.submitted ? <markdown text={draft.message} /> :
             <input placeholder="Write your review…" prefix=" " multiline min_rows={rows} max_rows={rows} autofocus value={draft.message} on_change={text => { draft.message = text; }} />}
         </box>
         <box />

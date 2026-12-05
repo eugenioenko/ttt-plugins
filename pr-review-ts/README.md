@@ -29,7 +29,8 @@ Reviews and merges target the displayed commit. If a new commit arrives, use
 **⋮ → Refresh** to inspect it before reviewing or merging. A failed merge can be retried
 without submitting another approval, even after closing and reopening Review or
 cancelling the separate Merge dialog. Choose **New review** to leave retry mode
-and write a fresh comment. The message is read-only while a review is submitting.
+and write a fresh comment. While submitting and after approval, the message appears as a read-only Markdown
+preview. Long lines wrap; use its scrollbar or mouse wheel to read longer messages.
 The displayed diff is fetched using the captured base and head commit SHAs.
 
 The **CI ()** checklist button opens the jobs tab. Separate counts beside it show passed
@@ -109,6 +110,7 @@ Or run individual checks:
 ```sh
 python3 tests/contracts.py /path/to/ttt/bin/ttt
 python3 tests/smoke.py /path/to/ttt/bin/ttt
+python3 tests/review_preview.py /path/to/ttt/bin/ttt
 python3 tests/ci.py /path/to/ttt/bin/ttt
 python3 tests/timeline.py /path/to/ttt/bin/ttt
 python3 tests/threads.py /path/to/ttt/bin/ttt

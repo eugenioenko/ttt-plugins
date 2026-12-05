@@ -90,6 +90,7 @@ function run() {
   render(dialog!); click("&Approve & merge");
   render(dialog!);
   check(inputs.length === 0 && state.review?.message === "submitted message", "busy review remains editable");
+  check(markdown[0] === "submitted message", "submitted preview lost the message");
   ttt.close_dialog(); response(next(), detail);
   const approval = next();
   const payload = json.decode(approval.stdin!) as { body: string; event: string; commit_id: string };
