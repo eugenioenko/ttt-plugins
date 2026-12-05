@@ -23,8 +23,16 @@ local function require(file, ...)
 end
 ____modules = {
 ["lualib_bundle"] = function(...) 
-local function __TS__ArrayIsArray(value)
-    return type(value) == "table" and (value[1] ~= nil or next(value) == nil)
+local function __TS__ArraySort(self, compareFn)
+    if compareFn ~= nil then
+        table.sort(
+            self,
+            function(a, b) return compareFn(nil, a, b) < 0 end
+        )
+    else
+        table.sort(self)
+    end
+    return self
 end
 
 local function __TS__ObjectAssign(target, ...)
@@ -38,11 +46,6 @@ local function __TS__ObjectAssign(target, ...)
         end
     end
     return target
-end
-
-local function __TS__StringTrim(self)
-    local result = string.gsub(self, "^[%s ﻿]*(.-)[%s ﻿]*$", "%1")
-    return result
 end
 
 local function __TS__StringPosition(position, length)
@@ -78,23 +81,6 @@ local function __TS__StringSlice(self, start, ____end)
         ____end = ____end - 1
     end
     return string.sub(self, start, ____end)
-end
-
-local function __TS__StringTrimEnd(self)
-    local result = string.gsub(self, "[%s ﻿]*$", "")
-    return result
-end
-
-local function __TS__ArraySort(self, compareFn)
-    if compareFn ~= nil then
-        table.sort(
-            self,
-            function(a, b) return compareFn(nil, a, b) < 0 end
-        )
-    else
-        table.sort(self)
-    end
-    return self
 end
 
 local function __TS__StringIncludes(self, searchString, position)
@@ -317,6 +303,10 @@ do
     end
 end
 
+local function __TS__ArrayIsArray(value)
+    return type(value) == "table" and (value[1] ~= nil or next(value) == nil)
+end
+
 local function __TS__ArraySome(self, callbackfn, thisArg)
     for i = 1, #self do
         if callbackfn(thisArg, self[i], i - 1, self) then
@@ -434,6 +424,18 @@ local function __TS__ArraySplice(self, ...)
     return out
 end
 
+local function __TS__ArrayFilter(self, callbackfn, thisArg)
+    local result = {}
+    local len = 0
+    for i = 1, #self do
+        if callbackfn(thisArg, self[i], i - 1, self) then
+            len = len + 1
+            result[len] = self[i]
+        end
+    end
+    return result
+end
+
 local __TS__StringGetSubstitution
 do
     local sub = string.sub
@@ -505,6 +507,30 @@ local function __TS__ArrayReverse(self)
     return self
 end
 
+local function __TS__ArrayReduce(self, callbackFn, ...)
+    local len = #self
+    local k = 0
+    local accumulator = nil
+    if __TS__CountVarargs(...) ~= 0 then
+        accumulator = ...
+    elseif len > 0 then
+        accumulator = self[1]
+        k = 1
+    else
+        error("Reduce of empty array with no initial value", 0)
+    end
+    for i = k + 1, len do
+        accumulator = callbackFn(
+            nil,
+            accumulator,
+            self[i],
+            i - 1,
+            self
+        )
+    end
+    return accumulator
+end
+
 local function __TS__Number(value)
     local valueType = type(value)
     if valueType == "number" then
@@ -543,25 +569,25 @@ local function __TS__ArrayFind(self, predicate, thisArg)
 end
 
 return {
-  __TS__ArrayIsArray = __TS__ArrayIsArray,
+  __TS__ArraySort = __TS__ArraySort,
   __TS__ObjectAssign = __TS__ObjectAssign,
-  __TS__StringTrim = __TS__StringTrim,
   __TS__StringStartsWith = __TS__StringStartsWith,
   __TS__StringSlice = __TS__StringSlice,
-  __TS__StringTrimEnd = __TS__StringTrimEnd,
-  __TS__ArraySort = __TS__ArraySort,
   __TS__Delete = __TS__Delete,
   __TS__ArrayMap = __TS__ArrayMap,
   __TS__ObjectValues = __TS__ObjectValues,
   __TS__StringSplit = __TS__StringSplit,
+  __TS__ArrayIsArray = __TS__ArrayIsArray,
   __TS__ArraySome = __TS__ArraySome,
   __TS__SparseArrayNew = __TS__SparseArrayNew,
   __TS__SparseArrayPush = __TS__SparseArrayPush,
   __TS__SparseArraySpread = __TS__SparseArraySpread,
   __TS__ArrayFindIndex = __TS__ArrayFindIndex,
   __TS__ArraySplice = __TS__ArraySplice,
+  __TS__ArrayFilter = __TS__ArrayFilter,
   __TS__StringReplace = __TS__StringReplace,
   __TS__ArrayReverse = __TS__ArrayReverse,
+  __TS__ArrayReduce = __TS__ArrayReduce,
   __TS__Number = __TS__Number,
   __TS__ArrayFind = __TS__ArrayFind
 }
@@ -573,7 +599,7 @@ return ____exports
  end,
 ["sdk.jsx"] = function(...) 
 local ____lualib = require("lualib_bundle")
-local __TS__ArrayIsArray = ____lualib.__TS__ArrayIsArray
+local __TS__ArraySort = ____lualib.__TS__ArraySort
 local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign
 local ____exports = {}
 function ____exports.h(____type, props, ...)
@@ -609,36 +635,51 @@ function ____exports.render(panel, child)
     end
     if type(child) == "string" or type(child) == "number" then
         panel:label({text = tostring(child)})
-    elseif __TS__ArrayIsArray(child) then
-        for ____, item in ipairs(child) do
-            ____exports.render(panel, item)
-        end
-    elseif type(child.type) == "function" then
-        ____exports.render(
-            panel,
-            child.type(__TS__ObjectAssign({}, child.props, {children = child.children}))
-        )
     else
-        local name = child.type
+        local element = child
+        if element.type == nil then
+            local entries = {}
+            for index, item in pairs(child) do
+                if type(index) == "number" then
+                    entries[#entries + 1] = {index = index, child = item}
+                end
+            end
+            __TS__ArraySort(
+                entries,
+                function(____, a, b) return a.index - b.index end
+            )
+            for ____, entry in ipairs(entries) do
+                ____exports.render(panel, entry.child)
+            end
+            return
+        end
+        if type(element.type) == "function" then
+            ____exports.render(
+                panel,
+                element.type(__TS__ObjectAssign({}, element.props, {children = element.children}))
+            )
+            return
+        end
+        local name = element.type
         if name == "vstack" or name == "hstack" or name == "box" or name == "scrollview" then
             widget(
                 panel,
                 name,
                 __TS__ObjectAssign(
                     {},
-                    child.props,
+                    element.props,
                     {render = function(p)
-                        for ____, item in ipairs(child.children) do
+                        for ____, item in ipairs(element.children) do
                             ____exports.render(p, item)
                         end
                     end}
                 )
             )
         else
-            if #child.children > 0 then
+            if #element.children > 0 then
                 error(name .. " does not accept children; use its text or label property")
             end
-            widget(panel, name, child.props)
+            widget(panel, name, element.props)
         end
     end
 end
@@ -676,10 +717,8 @@ return ____exports
  end,
 ["src.github"] = function(...) 
 local ____lualib = require("lualib_bundle")
-local __TS__StringTrim = ____lualib.__TS__StringTrim
 local __TS__StringStartsWith = ____lualib.__TS__StringStartsWith
 local __TS__StringSlice = ____lualib.__TS__StringSlice
-local __TS__StringTrimEnd = ____lualib.__TS__StringTrimEnd
 local ____exports = {}
 local sys = require("ttt.system")
 local json = require("ttt.json")
@@ -713,8 +752,14 @@ function ____exports.replace(text, pattern, replacement)
     local result = string.gsub(text, pattern, replacement)
     return result
 end
+function ____exports.trim(text)
+    return ____exports.replace(text, "^%s*(.-)%s*$", "%1")
+end
+function ____exports.trimEnd(text)
+    return ____exports.replace(text, "%s+$", "")
+end
 function ____exports.repository(raw)
-    local text = __TS__StringTrim(raw)
+    local text = ____exports.trim(raw)
     for ____, prefix in ipairs({"https://github.com/", "http://github.com/", "github.com/"}) do
         if __TS__StringStartsWith(text, prefix) then
             text = __TS__StringSlice(text, #prefix)
@@ -738,7 +783,7 @@ function ____exports.repository(raw)
     end
 end
 function ____exports.fail(message)
-    state.error = __TS__StringTrimEnd(message)
+    state.error = ____exports.trimEnd(message)
     ttt.log("error", state.error)
     redraw()
 end
@@ -771,6 +816,7 @@ local statuses = {
 for ____, ____value in ipairs({
     {"failure", "Failed"},
     {"error", "Failed"},
+    {"startup_failure", "Failed"},
     {"timed_out", "Timed out"},
     {"action_required", "Action required"},
     {"stale", "Stale"}
@@ -795,6 +841,7 @@ function ____exports.createCI(repo, number, sha)
         errors = {},
         loading = false,
         loaded = false,
+        request = 0,
         counts = {passed = 0, pending = 0, failed = 0, skipped = 0}
     })
 end
@@ -807,6 +854,10 @@ function ____exports.refreshCI(ci)
         return
     end
     ci.loading = true
+    local ____ci_2, ____request_3 = ci, "request"
+    local ____ci_request_4 = ____ci_2[____request_3] + 1
+    ____ci_2[____request_3] = ____ci_request_4
+    local request = ____ci_request_4
     local jobs = {}
     local errors = {}
     local remaining = 2
@@ -822,7 +873,11 @@ function ____exports.refreshCI(ci)
             },
             nil,
             function(text, err)
+                if request ~= ci.request then
+                    return
+                end
                 if not live(ci) then
+                    ci.request = ci.request + 1
                     ci.loading = false
                     return
                 end
@@ -836,19 +891,19 @@ function ____exports.refreshCI(ci)
                             errors[#errors + 1] = parsed.error or "GitHub returned an invalid CI job"
                             break
                         end
-                        local ____source_checks_3
+                        local ____source_checks_6
                         if source.checks then
-                            local ____temp_2
+                            local ____temp_5
                             if job.status == "completed" then
-                                ____temp_2 = job.conclusion
+                                ____temp_5 = job.conclusion
                             else
-                                ____temp_2 = job.status
+                                ____temp_5 = job.status
                             end
-                            ____source_checks_3 = ____temp_2
+                            ____source_checks_6 = ____temp_5
                         else
-                            ____source_checks_3 = job.state
+                            ____source_checks_6 = job.state
                         end
-                        local status = ____source_checks_3
+                        local status = ____source_checks_6
                         jobs[#jobs + 1] = {name = job.name or job.context, status = statuses[status or ""] or pending}
                     end
                 end
@@ -864,8 +919,8 @@ function ____exports.refreshCI(ci)
                     ci.loaded = true
                     ci.counts = {passed = 0, pending = 0, failed = 0, skipped = 0}
                     for ____, job in ipairs(jobs) do
-                        local ____ci_counts_4, ____job_status_bucket_5 = ci.counts, job.status.bucket
-                        ____ci_counts_4[____job_status_bucket_5] = ____ci_counts_4[____job_status_bucket_5] + 1
+                        local ____ci_counts_7, ____job_status_bucket_8 = ci.counts, job.status.bucket
+                        ____ci_counts_7[____job_status_bucket_8] = ____ci_counts_7[____job_status_bucket_8] + 1
                     end
                 end
             end
@@ -979,12 +1034,12 @@ function ____exports.pollCI()
         ____exports.refreshCI(state.current.ci)
     end
     for ____, ci in ipairs(__TS__ObjectValues(state.ciTabs)) do
-        local ____ci_8 = ci
-        if ____ci_8 then
-            local ____opt_6 = state.current
-            ____ci_8 = ci ~= (____opt_6 and ____opt_6.ci)
+        local ____ci_11 = ci
+        if ____ci_11 then
+            local ____opt_9 = state.current
+            ____ci_11 = ci ~= (____opt_9 and ____opt_9.ci)
         end
-        if ____ci_8 then
+        if ____ci_11 then
             ____exports.refreshCI(ci)
         end
     end
@@ -993,10 +1048,8 @@ return ____exports
  end,
 ["src.comments"] = function(...) 
 local ____lualib = require("lualib_bundle")
-local __TS__StringTrimEnd = ____lualib.__TS__StringTrimEnd
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__ArraySort = ____lualib.__TS__ArraySort
-local __TS__StringTrim = ____lualib.__TS__StringTrim
 local __TS__Delete = ____lualib.__TS__Delete
 local __TS__StringSplit = ____lualib.__TS__StringSplit
 local ____exports = {}
@@ -1013,8 +1066,10 @@ local gh = ____github.gh
 local decode = ____github.decode
 local lines = ____github.lines
 local replace = ____github.replace
+local trim = ____github.trim
+local trimEnd = ____github.trimEnd
 local tabs = {}
-local threadsQuery = "query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {\n  repository(owner: $owner, name: $name) { pullRequest(number: $number) {\n    reviewThreads(first: 50, after: $endCursor) {\n      pageInfo { hasNextPage endCursor }\n      nodes { id isResolved path line originalLine viewerCanResolve viewerCanReply\n        comments(first: 50) { nodes { author { login } body createdAt } }\n      }\n    }\n  } }\n}"
+local threadsQuery = "query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {\n  repository(owner: $owner, name: $name) { pullRequest(number: $number) {\n    reviewThreads(first: 50, after: $endCursor) {\n      pageInfo { hasNextPage endCursor }\n      nodes { id isResolved path line originalLine viewerCanResolve viewerCanReply\n        comments(first: 50) { pageInfo { hasNextPage } nodes { url author { login } body createdAt } }\n      }\n    }\n  } }\n}"
 local resolveMutation = "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }"
 local replyMutation = "mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }"
 local function summary(body)
@@ -1023,7 +1078,7 @@ local function summary(body)
         "<[^>]*>",
         " "
     ))) do
-        local cleaned = __TS__StringTrimEnd(replace(
+        local cleaned = trimEnd(replace(
             replace(
                 replace(line, "^[%s#>*%-]+", ""),
                 "[<>`*]",
@@ -1054,31 +1109,35 @@ local function threadEntry(thread)
     local ____opt_0 = thread.comments
     local nodes = ____opt_0 and ____opt_0.nodes or ({})
     local first = nodes[1]
-    local ____thread_15 = thread
-    local ____temp_16 = first and first.createdAt or ""
-    local ____temp_17 = thread.isResolved and "Resolved" or "Open"
+    local ____thread_22 = thread
+    local ____temp_23 = first and first.createdAt or ""
+    local ____temp_24 = thread.isResolved and "Resolved" or "Open"
     local ____temp_10 = thread.path or "?"
     local ____temp_11 = thread.line or thread.originalLine or "?"
     local ____opt_4 = first and first.author
+    local ____temp_25 = (((((____temp_10 .. ":") .. tostring(____temp_11)) .. " · @") .. (____opt_4 and ____opt_4.login or "ghost")) .. ": ") .. summary(first and first.body or "")
+    local ____table_concat_result_21 = table.concat(
+        __TS__ArrayMap(
+            nodes,
+            function(____, c)
+                local ____block_14 = block
+                local ____opt_12 = c.author
+                return ____block_14(____opt_12 and ____opt_12.login or "ghost", c.createdAt, c.body or "")
+            end
+        ),
+        "\n\n---\n\n"
+    )
+    local ____opt_17 = thread.comments
+    local ____opt_15 = ____opt_17 and ____opt_17.pageInfo
     return {
-        thread = ____thread_15,
-        time = ____temp_16,
-        tag = ____temp_17,
-        summary = (((((____temp_10 .. ":") .. tostring(____temp_11)) .. " · @") .. (____opt_4 and ____opt_4.login or "ghost")) .. ": ") .. summary(first and first.body or ""),
-        body = table.concat(
-            __TS__ArrayMap(
-                nodes,
-                function(____, c)
-                    local ____block_14 = block
-                    local ____opt_12 = c.author
-                    return ____block_14(____opt_12 and ____opt_12.login or "ghost", c.createdAt, c.body or "")
-                end
-            ),
-            "\n\n---\n\n"
-        )
+        thread = ____thread_22,
+        time = ____temp_23,
+        tag = ____temp_24,
+        summary = ____temp_25,
+        body = ____table_concat_result_21 .. (____opt_15 and ____opt_15.hasNextPage and ("\n\nShowing the first 50 comments. [View the complete thread on GitHub](" .. (first and first.url or "")) .. ")" or "")
     }
 end
-local function markdown(entry, open)
+local function markdown(entry, open, version)
     local tag = entry.tag .. string.rep(
         " ",
         math.floor(math.max(
@@ -1087,7 +1146,7 @@ local function markdown(entry, open)
         ))
     )
     local title = textWidth.truncate((tag .. "  ") .. entry.summary, 72, "…")
-    return ((((("<details" .. (open and " open" or "")) .. ">\n<summary>") .. title) .. "</summary>\n\n") .. entry.body) .. "\n</details>"
+    return ((((((("<details data-bulk-version=\"" .. tostring(version)) .. "\"") .. (open and " open" or "")) .. ">\n<summary>") .. title) .. "</summary>\n\n") .. entry.body) .. "\n</details>"
 end
 function ____exports.openComments()
     local pr = state.current
@@ -1100,7 +1159,7 @@ function ____exports.openComments()
         ttt.focus_tab(id)
         return
     end
-    local comments = {entries = {}, pending = 3, errors = {}, expandAll = false}
+    local comments = {entries = {}, pending = 3, errors = {}, disclosureVersion = 0}
     tabs[id] = comments
     local function sort()
         __TS__ArraySort(
@@ -1118,14 +1177,16 @@ function ____exports.openComments()
             args,
             nil,
             function(_, err)
-                thread.busy = false
+                if err then
+                    ttt.notify(err, "error")
+                end
                 if tabs[id] ~= comments then
                     return
                 end
+                thread.busy = false
                 if err then
-                    local ____comments_errors_18 = comments.errors
-                    ____comments_errors_18[#____comments_errors_18 + 1] = err
-                    ttt.notify(err, "error")
+                    local ____comments_errors_26 = comments.errors
+                    ____comments_errors_26[#____comments_errors_26 + 1] = err
                     return
                 end
                 done()
@@ -1151,7 +1212,7 @@ function ____exports.openComments()
     end
     local function reply(entry)
         local body = entry.reply or ""
-        if __TS__StringTrim(body) == "" then
+        if trim(body) == "" then
             ttt.notify("Write a reply first")
             return
         end
@@ -1172,11 +1233,13 @@ function ____exports.openComments()
                 if thread.comments == nil then
                     thread.comments = {nodes = {}}
                 end
-                local ____thread_comments_nodes_19 = thread.comments.nodes
-                ____thread_comments_nodes_19[#____thread_comments_nodes_19 + 1] = {author = {login = "you"}, body = body, createdAt = "just now"}
+                local ____thread_comments_nodes_27 = thread.comments.nodes
+                ____thread_comments_nodes_27[#____thread_comments_nodes_27 + 1] = {author = {login = "you"}, body = body, createdAt = "just now"}
                 entry.body = threadEntry(thread).body
-                entry.replying = false
-                entry.reply = nil
+                if entry.reply == body then
+                    entry.replying = false
+                    entry.reply = nil
+                end
             end
         )
     end
@@ -1184,21 +1247,28 @@ function ____exports.openComments()
         local entry
         entry = ____bindingPattern0.entry
         local thread = entry.thread
+        local ____h_43 = h
+        local ____Fragment_41 = Fragment
         local ____h_31 = h
-        local ____Fragment_29 = Fragment
-        local ____h_result_30 = h(
+        local ____markdown_30 = markdown
+        local ____entry_29 = entry
+        local ____comments_expandAll_28 = comments.expandAll
+        if ____comments_expandAll_28 == nil then
+            ____comments_expandAll_28 = not not thread and not thread.isResolved
+        end
+        local ____h_31_result_42 = ____h_31(
             "markdown",
             {
-                text = markdown(entry, comments.expandAll or not not thread and not thread.isResolved),
+                text = ____markdown_30(____entry_29, ____comments_expandAll_28, comments.disclosureVersion),
                 padding_left = 1,
                 padding_right = 1
             }
         )
-        local ____temp_28 = thread and not thread.isResolved
-        if ____temp_28 then
-            local ____h_27 = h
-            local ____Fragment_25 = Fragment
-            local ____temp_26 = entry.replying and h(
+        local ____temp_40 = thread and not thread.isResolved
+        if ____temp_40 then
+            local ____h_39 = h
+            local ____Fragment_37 = Fragment
+            local ____temp_38 = entry.replying and h(
                 "box",
                 {
                     border = true,
@@ -1222,14 +1292,14 @@ function ____exports.openComments()
                     }
                 )
             )
-            local ____h_24 = h
-            local ____temp_22 = {height = 1, gap = 1, padding_right = 1}
-            local ____h_result_23 = h("label", {text = thread.busy and "Working…" or "", style = "muted", padding_left = thread.busy and 1 or 0})
-            local ____temp_21 = not thread.busy
-            if ____temp_21 then
-                local ____entry_replying_20
+            local ____h_36 = h
+            local ____temp_34 = {height = 1, gap = 1, padding_right = 1}
+            local ____h_result_35 = h("label", {text = thread.busy and "Working…" or "", style = "muted", padding_left = thread.busy and 1 or 0})
+            local ____temp_33 = not thread.busy
+            if ____temp_33 then
+                local ____entry_replying_32
                 if entry.replying then
-                    ____entry_replying_20 = h(
+                    ____entry_replying_32 = h(
                         Fragment,
                         nil,
                         h(
@@ -1255,7 +1325,7 @@ function ____exports.openComments()
                         )
                     )
                 else
-                    ____entry_replying_20 = h(
+                    ____entry_replying_32 = h(
                         Fragment,
                         nil,
                         thread.viewerCanReply and h(
@@ -1280,20 +1350,20 @@ function ____exports.openComments()
                         )
                     )
                 end
-                ____temp_21 = ____entry_replying_20
+                ____temp_33 = ____entry_replying_32
             end
-            ____temp_28 = ____h_27(
-                ____Fragment_25,
+            ____temp_40 = ____h_39(
+                ____Fragment_37,
                 nil,
-                ____temp_26,
-                ____h_24("hstack", ____temp_22, ____h_result_23, ____temp_21)
+                ____temp_38,
+                ____h_36("hstack", ____temp_34, ____h_result_35, ____temp_33)
             )
         end
-        return ____h_31(
-            ____Fragment_29,
+        return ____h_43(
+            ____Fragment_41,
             nil,
-            ____h_result_30,
-            ____temp_28,
+            ____h_31_result_42,
+            ____temp_40,
             h("divider", nil)
         )
     end
@@ -1327,6 +1397,7 @@ function ____exports.openComments()
                         padding_right = 2,
                         on_click = function()
                             comments.expandAll = not comments.expandAll
+                            comments.disclosureVersion = comments.disclosureVersion + 1
                         end
                     }
                 )
@@ -1377,23 +1448,23 @@ function ____exports.openComments()
                 end
                 comments.pending = comments.pending - 1
                 if err then
-                    local ____comments_errors_32 = comments.errors
-                    ____comments_errors_32[#____comments_errors_32 + 1] = err
+                    local ____comments_errors_44 = comments.errors
+                    ____comments_errors_44[#____comments_errors_44 + 1] = err
                     return
                 end
                 for ____, line in ipairs(lines(text)) do
                     local parsed = decode(line)
                     local c = parsed.value
                     if not c then
-                        local ____comments_errors_33 = comments.errors
-                        ____comments_errors_33[#____comments_errors_33 + 1] = parsed.error
+                        local ____comments_errors_45 = comments.errors
+                        ____comments_errors_45[#____comments_errors_45 + 1] = parsed.error
                         break
                     end
-                    if type(c.body) == "string" and __TS__StringTrim(c.body) ~= "" then
-                        local ____opt_34 = c.user
-                        local author = ____opt_34 and ____opt_34.login or "ghost"
-                        local ____comments_entries_36 = comments.entries
-                        ____comments_entries_36[#____comments_entries_36 + 1] = {
+                    if type(c.body) == "string" and trim(c.body) ~= "" then
+                        local ____opt_46 = c.user
+                        local author = ____opt_46 and ____opt_46.login or "ghost"
+                        local ____comments_entries_48 = comments.entries
+                        ____comments_entries_48[#____comments_entries_48 + 1] = {
                             time = c[source.time] or "",
                             tag = "Comment",
                             summary = (("@" .. author) .. ": ") .. summary(c.body),
@@ -1433,19 +1504,19 @@ function ____exports.openComments()
             end
             comments.pending = comments.pending - 1
             if err then
-                local ____comments_errors_37 = comments.errors
-                ____comments_errors_37[#____comments_errors_37 + 1] = "Threads: " .. err
+                local ____comments_errors_49 = comments.errors
+                ____comments_errors_49[#____comments_errors_49 + 1] = "Threads: " .. err
                 return
             end
             for ____, line in ipairs(lines(text)) do
                 local parsed = decode(line)
                 if not parsed.value then
-                    local ____comments_errors_38 = comments.errors
-                    ____comments_errors_38[#____comments_errors_38 + 1] = parsed.error
+                    local ____comments_errors_50 = comments.errors
+                    ____comments_errors_50[#____comments_errors_50 + 1] = parsed.error
                     break
                 end
-                local ____comments_entries_39 = comments.entries
-                ____comments_entries_39[#____comments_entries_39 + 1] = threadEntry(parsed.value)
+                local ____comments_entries_51 = comments.entries
+                ____comments_entries_51[#____comments_entries_51 + 1] = threadEntry(parsed.value)
             end
             sort()
         end
@@ -1464,6 +1535,7 @@ local __TS__ArraySort = ____lualib.__TS__ArraySort
 local __TS__ArrayFindIndex = ____lualib.__TS__ArrayFindIndex
 local __TS__ArraySplice = ____lualib.__TS__ArraySplice
 local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign
+local __TS__ArrayFilter = ____lualib.__TS__ArrayFilter
 local ____exports = {}
 local ttt = require("ttt")
 local storage = require("ttt.storage")
@@ -1532,14 +1604,18 @@ function ____exports.openPull(number)
                 failed(result.error)
                 return
             end
+            local ____opt_21 = pr.base
+            local ____temp_25 = not (____opt_21 and ____opt_21.sha)
+            if not ____temp_25 then
+                local ____opt_23 = pr.head
+                ____temp_25 = not (____opt_23 and ____opt_23.sha)
+            end
+            if ____temp_25 then
+                failed("GitHub returned missing diff revisions")
+                return
+            end
             gh(
-                {
-                    "pr",
-                    "diff",
-                    tostring(number),
-                    "--repo",
-                    repo
-                },
+                {"api", (((("repos/" .. repo) .. "/compare/") .. pr.base.sha) .. "...") .. pr.head.sha, "-H", "Accept: application/vnd.github.diff"},
                 nil,
                 function(diff, diffError)
                     if generation ~= state.openGeneration then
@@ -1578,6 +1654,13 @@ function ____exports.openPull(number)
             )
         end
     )
+end
+local merged = {}
+function ____exports.markMerged(repo, number, title)
+    merged[(repo .. "#") .. tostring(number)] = true
+    if state.repo == repo then
+        ____exports.updateListItem(number, title, "MERGED", false)
+    end
 end
 local saved = storage.get("saved_repositories")
 if type(saved) == "table" and saved ~= nil and __TS__ArrayIsArray(saved) then
@@ -1699,6 +1782,17 @@ function ____exports.loadPulls(keepCurrent)
                 return
             end
             state.prs = number ~= nil and ({result.value}) or result.value
+            for ____, item in ipairs(state.prs) do
+                if merged[(repo .. "#") .. tostring(item.number)] then
+                    item.state = "MERGED"
+                end
+            end
+            if not state.single and state.prState == "open" then
+                state.prs = __TS__ArrayFilter(
+                    state.prs,
+                    function(____, item) return item.state ~= "MERGED" end
+                )
+            end
             if number ~= nil then
                 ____exports.openPull(number)
             end
@@ -1919,7 +2013,6 @@ return ____exports
  end,
 ["src.review"] = function(...) 
 local ____lualib = require("lualib_bundle")
-local __TS__StringTrim = ____lualib.__TS__StringTrim
 local __TS__SparseArrayNew = ____lualib.__TS__SparseArrayNew
 local __TS__SparseArrayPush = ____lualib.__TS__SparseArrayPush
 local __TS__SparseArraySpread = ____lualib.__TS__SparseArraySpread
@@ -1936,8 +2029,9 @@ local redraw = ____model.redraw
 local ____github = require("src.github")
 local gh = ____github.gh
 local decode = ____github.decode
+local trim = ____github.trim
 local ____pulls = require("src.pulls")
-local updateListItem = ____pulls.updateListItem
+local markMerged = ____pulls.markMerged
 local function reviewError(draft, message)
     draft.busy = false
     draft.error = message
@@ -1948,7 +2042,9 @@ end
 local function finish(draft, message)
     draft.busy = false
     if state.review == draft then
-        ttt.close_dialog()
+        if draft.visible then
+            ttt.close_dialog()
+        end
         state.review = nil
     end
     ttt.notify(message)
@@ -1983,7 +2079,7 @@ local function mergePull(draft, method)
                 ____reviewError_5(____draft_4, failure .. (____opt_2 and ____opt_2.message or parsed.error or "GitHub refused the merge"))
                 return
             end
-            updateListItem(pr.number, pr.title, "MERGED", false)
+            markMerged(pr.repo, pr.number, pr.title)
             state.current = nil
             finish(
                 draft,
@@ -1996,7 +2092,7 @@ local function submitReview(draft, event)
     if draft.busy or draft.submitted then
         return
     end
-    if event == "COMMENT" and __TS__StringTrim(draft.message) == "" then
+    if event == "COMMENT" and trim(draft.message) == "" then
         reviewError(draft, "Write a message before commenting")
         return
     end
@@ -2055,7 +2151,10 @@ local function submitReview(draft, event)
         end
     )
 end
-local function draftForCurrent()
+local function draftForCurrent(reuse)
+    if reuse == nil then
+        reuse = false
+    end
     local ____opt_6 = state.review
     if ____opt_6 and ____opt_6.busy then
         return
@@ -2064,6 +2163,10 @@ local function draftForCurrent()
         ttt.notify("Open a pull request first")
         return
     end
+    local previous = state.review
+    if reuse and (previous and previous.submitted) and previous.pr.repo == state.current.repo and previous.pr.number == state.current.number and previous.pr.sha == state.current.sha then
+        return previous
+    end
     return {
         pr = state.current,
         message = "",
@@ -2071,11 +2174,13 @@ local function draftForCurrent()
         squash = true,
         busy = false,
         submitted = false,
+        visible = false,
         error = ""
     }
 end
 local function closed(draft)
-    if state.review == draft and not draft.busy then
+    draft.visible = false
+    if state.review == draft and not draft.busy and not draft.submitted then
         state.review = nil
     end
 end
@@ -2153,13 +2258,14 @@ function ____exports.openMerge()
         ) end)
     })
     if shown then
+        draft.visible = true
         state.review = draft
     else
         ttt.notify("Close the current dialog first")
     end
 end
 function ____exports.openReview()
-    local draft = draftForCurrent()
+    local draft = draftForCurrent(true)
     if not draft then
         return
     end
@@ -2174,8 +2280,8 @@ function ____exports.openReview()
                 1,
                 math.min(6, height - 8)
             )
-            local ____h_12 = h
-            local ____array_11 = __TS__SparseArrayNew(
+            local ____h_14 = h
+            local ____array_13 = __TS__SparseArrayNew(
                 Fragment,
                 nil,
                 h("label", {text = draft.pr.title, style = "bold"}),
@@ -2192,8 +2298,11 @@ function ____exports.openReview()
                             min_rows = rows,
                             max_rows = rows,
                             autofocus = true,
+                            value = draft.message,
                             on_change = function(text)
-                                draft.message = text
+                                if not draft.busy and not draft.submitted then
+                                    draft.message = text
+                                end
                             end
                         }
                     )
@@ -2213,8 +2322,8 @@ function ____exports.openReview()
                 ),
                 h("label", {text = draft.busy and "Submitting…" or draft.error, style = draft.error ~= "" and "danger" or "muted"})
             )
-            local ____h_10 = h
-            local ____array_9 = __TS__SparseArrayNew(
+            local ____h_12 = h
+            local ____array_11 = __TS__SparseArrayNew(
                 "hstack",
                 {height = 2, gap = 1, padding_top = 1},
                 h("label", {text = ""}),
@@ -2232,9 +2341,9 @@ function ____exports.openReview()
                     }
                 )
             )
-            local ____draft_submitted_8
+            local ____draft_submitted_10
             if draft.submitted then
-                ____draft_submitted_8 = h(
+                ____draft_submitted_10 = h(
                     "button",
                     {
                         label = "Retry merge",
@@ -2248,7 +2357,7 @@ function ____exports.openReview()
                     }
                 )
             else
-                ____draft_submitted_8 = h(
+                ____draft_submitted_10 = h(
                     Fragment,
                     nil,
                     h(
@@ -2271,15 +2380,16 @@ function ____exports.openReview()
                     )
                 )
             end
-            __TS__SparseArrayPush(____array_9, ____draft_submitted_8)
+            __TS__SparseArrayPush(____array_11, ____draft_submitted_10)
             __TS__SparseArrayPush(
-                ____array_11,
-                ____h_10(__TS__SparseArraySpread(____array_9))
+                ____array_13,
+                ____h_12(__TS__SparseArraySpread(____array_11))
             )
-            return ____h_12(__TS__SparseArraySpread(____array_11))
+            return ____h_14(__TS__SparseArraySpread(____array_13))
         end)
     })
     if shown then
+        draft.visible = true
         state.review = draft
     else
         ttt.notify("Close the current dialog first")
@@ -2289,6 +2399,7 @@ return ____exports
  end,
 ["src.main"] = function(...) 
 local ____lualib = require("lualib_bundle")
+local __TS__ArrayReduce = ____lualib.__TS__ArrayReduce
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__Number = ____lualib.__TS__Number
 local __TS__ArrayFind = ____lualib.__TS__ArrayFind
@@ -2369,6 +2480,12 @@ local function CurrentPull(____bindingPattern0)
     end
     local width = panel:size()
     local padding = width >= 36 and 1 or 0
+    local counts = ciCounts(pr.ci)
+    local countWidth = __TS__ArrayReduce(
+        counts,
+        function(____, sum, count) return sum + textWidth.width(count.text) end,
+        #counts - 1
+    )
     return h(
         Fragment,
         nil,
@@ -2408,16 +2525,24 @@ local function CurrentPull(____bindingPattern0)
             ),
             h("button", {label = "", padding_left = 1, padding_right = 1, on_click = openTimeline}),
             h("button", {label = "", padding_left = 1, padding_right = 1, on_click = openCI}),
-            __TS__ArrayMap(
-                ciCounts(pr.ci),
-                function(____, count) return h(
-                    "label",
-                    {
-                        text = count.text,
-                        style = count.style,
-                        width = textWidth.width(count.text)
-                    }
-                ) end
+            h(
+                "box",
+                {width = countWidth, height = 1},
+                h(
+                    "hstack",
+                    {height = 1, gap = 1},
+                    __TS__ArrayMap(
+                        counts,
+                        function(____, count) return h(
+                            "label",
+                            {
+                                text = count.text,
+                                style = count.style,
+                                width = textWidth.width(count.text)
+                            }
+                        ) end
+                    )
+                )
             ),
             h("label", {text = ""}),
             h("button", {

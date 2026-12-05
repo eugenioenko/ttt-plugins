@@ -19,17 +19,23 @@ def run(binary, action):
         (root / 'config').mkdir()
         (root / 'config/state.json').write_text(json.dumps({'sidebarWidth': 48}))
         gh = root / 'gh'
-        gh.write_text('#!' + sys.executable + '\n' + FAKE_GH)
+        fixture = FAKE_GH.replace('Inline fixture message', r'Inline fixture message déjà\n\nThread body marker') if action == 'disclosure' else FAKE_GH
+        gh.write_text('#!' + sys.executable + '\n' + fixture)
         gh.chmod(0o755)
         log = root / 'calls.jsonl'
         env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], TTT_CONFIG_DIR=str(root / 'config'),
-                   TTT_REVIEW_SCENARIO='threads', TTT_REVIEW_LOG=str(log))
+                   TTT_REVIEW_SCENARIO=action, TTT_REVIEW_LOG=str(log))
         artifacts = Path('/tmp/ttt-pr-review-ts-threads')
         artifacts.mkdir(exist_ok=True)
         commands = ['exec "PR Review TS: Show"', 'type https://github.com/example/repo/pull/7', 'key Enter',
                     'wait-for "PR #7: Fixture change"', 'exec "PR Review TS: Comments"',
                     'wait-for "Inline fixture message"', 'wait-for "Review fixture message"', 'wait-for "Discussion fixture message"']
-        if action == 'reply':
+        if action == 'disclosure':
+            commands += ['wait-for "Thread body marker"', 'click 51 10',
+                         'screenshot ' + str(artifacts / 'collapsed-one.txt'), 'click 129 4',
+                         'wait-for "Thread body marker"', 'screenshot ' + str(artifacts / 'expanded-all.txt'),
+                         'click 129 4']
+        elif action == 'reply':
             commands += ['click 121 15', 'click 70 16', 'type Fixture reply', 'click 132 20', 'wait-for "Fixture reply"', 'wait-for "just now"']
         else:
             commands += ['click 132 15', 'wait-for "Resolved"']
@@ -38,6 +44,14 @@ def run(binary, action):
                         '--exec', '; '.join(commands)], cwd=root, env=env, check=True, timeout=20)
         calls = [json.loads(line) for line in log.read_text().splitlines()]
         writes = [c['args'] for c in calls if 'graphql' in c['args'] and '--paginate' not in c['args']]
+        if action == 'disclosure':
+            assert not writes, calls
+            assert 'Thread body marker' not in (artifacts / 'collapsed-one.txt').read_text()
+            assert 'Thread body marker' in (artifacts / 'expanded-all.txt').read_text()
+            text = (artifacts / 'disclosure.txt').read_text()
+            assert 'Thread body marker' not in text and 'déjà' in text, text
+            print(action + ': passed')
+            return
         assert len(writes) == 1, calls
         assert 'id=thread' in writes[0], writes
         if action == 'reply':
@@ -47,4 +61,4 @@ def run(binary, action):
         print(action + ': passed')
 
 if __name__ == '__main__':
-    for action in ['reply', 'resolve']: run(str(Path(sys.argv[1]).resolve()), action)
+    for action in ['reply', 'resolve', 'disclosure']: run(str(Path(sys.argv[1]).resolve()), action)

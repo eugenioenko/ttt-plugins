@@ -44,19 +44,30 @@ export function render(panel: Panel, child: Child): void {
   if (child === undefined || child === null || typeof child === "boolean") return;
   if (typeof child === "string" || typeof child === "number") {
     panel.label({ text: String(child) });
-  } else if (Array.isArray(child)) {
-    for (const item of child) render(panel, item);
-  } else if (typeof child.type === "function") {
-    render(panel, child.type({ ...child.props, children: child.children } as never));
   } else {
-    const name = child.type;
+    const element = child as Element;
+    if (element.type === undefined) {
+      // ipairs and Array.isArray lose Lua arrays whose first or middle entries are nil.
+      const entries: { index: number; child: Child }[] = [];
+      for (const [index, item] of pairs(child)) {
+        if (typeof index === "number") entries.push({ index, child: item as Child });
+      }
+      entries.sort((a, b) => a.index - b.index);
+      for (const entry of entries) render(panel, entry.child);
+      return;
+    }
+    if (typeof element.type === "function") {
+      render(panel, element.type({ ...element.props, children: element.children } as never));
+      return;
+    }
+    const name = element.type;
     if (name === "vstack" || name === "hstack" || name === "box" || name === "scrollview") {
-      widget(panel, name, { ...child.props, render: (p: Panel) => {
-        for (const item of child.children) render(p, item);
+      widget(panel, name, { ...element.props, render: (p: Panel) => {
+        for (const item of element.children) render(p, item);
       } });
     } else {
-      if (child.children.length > 0) error(`${name} does not accept children; use its text or label property`);
-      widget(panel, name, child.props as NativeProps<typeof name>);
+      if (element.children.length > 0) error(`${name} does not accept children; use its text or label property`);
+      widget(panel, name, element.props as NativeProps<typeof name>);
     }
   }
 }

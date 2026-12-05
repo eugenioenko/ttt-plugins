@@ -5,6 +5,12 @@ import type { PullItem, PullResponse } from "./model";
 import { gh, decode, repository, fail } from "./github";
 import { createCI, refreshCI } from "./ci";
 
+const merged: Record<string, boolean> = {};
+export function markMerged(repo: string, number: number, title: string) {
+  merged[`${repo}#${number}`] = true;
+  if (state.repo === repo) updateListItem(number, title, "MERGED", false);
+}
+
 const saved = storage.get("saved_repositories");
 if (typeof saved === "object" && saved !== null && Array.isArray(saved)) {
   const seen: Record<string, boolean> = {};
@@ -47,6 +53,8 @@ export function loadPulls(keepCurrent = false) {
     const result = decode<PullItem[] | PullItem>(text);
     if (err || !result.value) { state.opening = undefined; fail(err ?? result.error!); return; }
     state.prs = number !== undefined ? [result.value as PullItem] : result.value as PullItem[];
+    for (const item of state.prs) if (merged[`${repo}#${item.number}`]) item.state = "MERGED";
+    if (!state.single && state.prState === "open") state.prs = state.prs.filter(item => item.state !== "MERGED");
     if (number !== undefined) openPull(number);
   });
 }
@@ -67,7 +75,8 @@ export function openPull(number: number) {
     if (err) { failed(err); return; }
     const result = decode<PullResponse>(text), pr = result.value;
     if (!pr) { failed(result.error!); return; }
-    gh(["pr", "diff", String(number), "--repo", repo], undefined, (diff, diffError) => {
+    if (!pr.base?.sha || !pr.head?.sha) { failed("GitHub returned missing diff revisions"); return; }
+    gh(["api", `repos/${repo}/compare/${pr.base.sha}...${pr.head.sha}`, "-H", "Accept: application/vnd.github.diff"], undefined, (diff, diffError) => {
       if (generation !== state.openGeneration) return;
       if (diffError) { failed(diffError); return; }
       const [id, viewError] = ttt.open_changes({ id: pr.html_url, title: `PR #${number}: ${pr.title}`,

@@ -3,8 +3,8 @@ import * as json from "ttt.json";
 import { h, Fragment, view } from "../sdk/jsx";
 import { state, redraw } from "./model";
 import type { Draft, PullResponse } from "./model";
-import { gh, decode } from "./github";
-import { updateListItem } from "./pulls";
+import { gh, decode, trim } from "./github";
+import { markMerged } from "./pulls";
 
 function reviewError(draft: Draft, message: string) {
   draft.busy = false; draft.error = message;
@@ -12,7 +12,7 @@ function reviewError(draft: Draft, message: string) {
 }
 function finish(draft: Draft, message: string) {
   draft.busy = false;
-  if (state.review === draft) { ttt.close_dialog(); state.review = undefined; }
+  if (state.review === draft) { if (draft.visible) ttt.close_dialog(); state.review = undefined; }
   ttt.notify(message); redraw();
 }
 function mergePull(draft: Draft, method: "squash" | "merge") {
@@ -23,13 +23,13 @@ function mergePull(draft: Draft, method: "squash" | "merge") {
     if (err) { reviewError(draft, failure + err); return; }
     const parsed = decode<{ merged?: boolean; message?: string }>(text);
     if (parsed.value?.merged !== true) { reviewError(draft, failure + (parsed.value?.message ?? parsed.error ?? "GitHub refused the merge")); return; }
-    updateListItem(pr.number, pr.title, "MERGED", false); state.current = undefined;
+    markMerged(pr.repo, pr.number, pr.title); state.current = undefined;
     finish(draft, `${draft.submitted ? "Approved and merged" : "Merged"} PR #${pr.number}`);
   });
 }
 function submitReview(draft: Draft, event: "COMMENT" | "APPROVE") {
   if (draft.busy || draft.submitted) return;
-  if (event === "COMMENT" && draft.message.trim() === "") { reviewError(draft, "Write a message before commenting"); return; }
+  if (event === "COMMENT" && trim(draft.message) === "") { reviewError(draft, "Write a message before commenting"); return; }
   draft.busy = true; draft.error = "";
   const pr = draft.pr, merge = draft.merge && event === "APPROVE", message = draft.message;
   gh(["api", `repos/${pr.repo}/pulls/${pr.number}`], undefined, (text, err) => {
@@ -46,12 +46,17 @@ function submitReview(draft: Draft, event: "COMMENT" | "APPROVE") {
     });
   });
 }
-function draftForCurrent(): Draft | undefined {
+function draftForCurrent(reuse = false): Draft | undefined {
   if (state.review?.busy) return;
   if (!state.current) { ttt.notify("Open a pull request first"); return; }
-  return { pr: state.current, message: "", merge: false, squash: true, busy: false, submitted: false, error: "" };
+  const previous = state.review;
+  if (reuse && previous?.submitted && previous.pr.repo === state.current.repo && previous.pr.number === state.current.number && previous.pr.sha === state.current.sha) return previous;
+  return { pr: state.current, message: "", merge: false, squash: true, busy: false, submitted: false, visible: false, error: "" };
 }
-function closed(draft: Draft) { if (state.review === draft && !draft.busy) state.review = undefined; }
+function closed(draft: Draft) {
+  draft.visible = false;
+  if (state.review === draft && !draft.busy && !draft.submitted) state.review = undefined;
+}
 export function openMerge() {
   const draft = draftForCurrent(); if (!draft) return;
   const pr = draft.pr;
@@ -67,17 +72,17 @@ export function openMerge() {
       </hstack>
     </>),
   });
-  if (shown) state.review = draft; else ttt.notify("Close the current dialog first");
+  if (shown) { draft.visible = true; state.review = draft; } else ttt.notify("Close the current dialog first");
 }
 export function openReview() {
-  const draft = draftForCurrent(); if (!draft) return;
+  const draft = draftForCurrent(true); if (!draft) return;
   const shown = ttt.open_dialog({ title: `Review PR #${draft.pr.number}`, width: 76, height: 14, on_close: () => closed(draft),
     render: view(panel => {
       const [, height] = panel.size(), rows = Math.max(1, Math.min(6, height - 8));
       return <>
         <label text={draft.pr.title} style="bold" /><label text="Message · Enter adds a line" style="muted" />
         <box border padding_left={1} padding_right={1}>
-          <input placeholder="Write your review…" prefix=" " multiline min_rows={rows} max_rows={rows} autofocus on_change={text => { draft.message = text; }} />
+          <input placeholder="Write your review…" prefix=" " multiline min_rows={rows} max_rows={rows} autofocus value={draft.message} on_change={text => { if (!draft.busy && !draft.submitted) draft.message = text; }} />
         </box>
         <box />
         <checkbox label="Merge after approval (squash)" checked={draft.merge} on_change={value => { if (!draft.busy) draft.merge = value; }} />
@@ -93,5 +98,5 @@ export function openReview() {
       </>;
     }),
   });
-  if (shown) state.review = draft; else ttt.notify("Close the current dialog first");
+  if (shown) { draft.visible = true; state.review = draft; } else ttt.notify("Close the current dialog first");
 }

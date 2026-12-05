@@ -20,6 +20,7 @@ function CurrentPull({ panel }: { panel: Panel }) {
   if (state.opening !== undefined) return <><box height={3}><label text={`Loading PR #${state.opening}…`} style="muted" padding_left={1} /></box><divider /></>;
   if (!pr) return <><box height={3} /><divider /></>;
   const [width] = panel.size(), padding = width >= 36 ? 1 : 0;
+  const counts = ciCounts(pr.ci), countWidth = counts.reduce((sum, count) => sum + textWidth.width(count.text), counts.length - 1);
   return <>
     <hstack height={1} gap={1} padding_bottom={1}>
       <label text={`#${pr.number} ${pr.title}`} style="muted" padding_left={1} />
@@ -34,7 +35,7 @@ function CurrentPull({ panel }: { panel: Panel }) {
       <button label={` ${pr.comments}`} padding_left={1} padding_right={1} on_click={openComments} />
       <button label="" padding_left={1} padding_right={1} on_click={openTimeline} />
       <button label="" padding_left={1} padding_right={1} on_click={openCI} />
-      {ciCounts(pr.ci).map(count => <label text={count.text} style={count.style} width={textWidth.width(count.text)} />)}
+      <box width={countWidth} height={1}><hstack height={1} gap={1}>{counts.map(count => <label text={count.text} style={count.style} width={textWidth.width(count.text)} />)}</hstack></box>
       <label text="" />
       <button label="" padding_left={padding} padding_right={padding} disabled={pr.status !== "OPEN"} on_click={openMerge} />
       <button label="" padding_left={padding} padding_right={padding} on_click={openReview} />

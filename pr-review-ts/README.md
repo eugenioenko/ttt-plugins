@@ -5,8 +5,9 @@ choose **Load**. Activate a PR to open its description and multi-file diff in
 ttt's native detail view. The header's **⋮** switches between open and closed PRs.
 **Comments ()** opens a tab with discussion comments, review messages, and inline
 review threads. Each is a collapsible row tagged `Comment`, `Open` or `Resolved`;
-only open threads start expanded, with **Reply** and **Resolve** buttons when GitHub
-allows them. **Expand all** opens every row. Choose **Review** in the sidebar to write a comment
+only open threads start expanded. Threads show up to 50 comments, with a GitHub
+link to the complete conversation when more are available. **Reply** and **Resolve**
+buttons appear when GitHub allows them. **Expand all** opens every row. Choose **Review** in the sidebar to write a comment
 or approval in a bordered multiline field (Enter adds a line). Check **Merge after approval** to squash-merge after approval.
 To merge directly, choose the **Merge ()** button immediately left of **Review**, or choose
 **⋮ → Merge**. Check the repository and PR number in the confirmation dialog. Leave
@@ -26,7 +27,8 @@ Requires `gh` installed and authenticated (`gh auth login`), and a ttt build wit
 run asynchronously through `gh`; the plugin does not read authentication tokens.
 Reviews and merges target the displayed commit. If a new commit arrives, use
 **⋮ → Refresh** to inspect it before reviewing or merging. A failed merge can be retried
-without submitting another approval.
+without submitting another approval, even after closing and reopening Review.
+The displayed diff is fetched using the captured base and head commit SHAs.
 
 The **CI ()** checklist button opens the jobs tab. Separate counts beside it show passed
 (green), pending/running (warning color), and
@@ -56,6 +58,14 @@ This is a separate TypeScript/JSX edition. The original [`pr-review`](../pr-revi
 remains available and unchanged. Both can be installed together; this edition uses
 `pr-review-ts.*` command IDs, its own panel, tabs, and separate persistent storage.
 Saved repositories are not migrated automatically.
+
+## Install
+
+Clone this repository and copy the `pr-review-ts` directory to
+`~/.config/ttt/plugins/pr-review-ts/` (or your workspace’s `plugins/` directory).
+Restart ttt and approve the permissions in `plugin.ttt.json`. Then run
+**PR Review TS: Show**. This edition is not yet listed in the community catalog.
+The generated `init.lua` is included, so installing it does not require Node.js.
 
 ## Build and develop
 
@@ -95,6 +105,7 @@ TTT_BIN=/absolute/path/to/ttt/bin/ttt npm test
 Or run individual checks:
 
 ```sh
+python3 tests/contracts.py /path/to/ttt/bin/ttt
 python3 tests/smoke.py /path/to/ttt/bin/ttt
 python3 tests/ci.py /path/to/ttt/bin/ttt
 python3 tests/timeline.py /path/to/ttt/bin/ttt

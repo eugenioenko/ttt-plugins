@@ -22,8 +22,14 @@ export function replace(text: string, pattern: string, replacement: string): str
   const [result] = string.gsub(text, pattern, replacement);
   return result;
 }
+export function trim(text: string): string {
+  return replace(text, "^%s*(.-)%s*$", "%1");
+}
+export function trimEnd(text: string): string {
+  return replace(text, "%s+$", "");
+}
 export function repository(raw: string): { repo: string; number?: number } | undefined {
-  let text = raw.trim();
+  let text = trim(raw);
   for (const prefix of ["https://github.com/", "http://github.com/", "github.com/"]) {
     if (text.startsWith(prefix)) { text = text.slice(prefix.length); break; }
   }
@@ -33,5 +39,5 @@ export function repository(raw: string): { repo: string; number?: number } | und
   if (owner && name && owner !== "." && name !== "." && name !== "..") return { repo: `${owner}/${name}`, number: tonumber(number) };
 }
 export function fail(message: string) {
-  state.error = message.trimEnd(); ttt.log("error", state.error); redraw();
+  state.error = trimEnd(message); ttt.log("error", state.error); redraw();
 }

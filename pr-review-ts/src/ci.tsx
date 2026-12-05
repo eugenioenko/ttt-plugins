@@ -10,7 +10,7 @@ const statuses: Record<string, JobStatus> = {
   success: { icon: "✓", style: "success", label: "Passed", bucket: "passed" },
   in_progress: { ...pending, label: "Running" },
 };
-for (const [key, label] of [["failure", "Failed"], ["error", "Failed"], ["timed_out", "Timed out"], ["action_required", "Action required"], ["stale", "Stale"]]) {
+for (const [key, label] of [["failure", "Failed"], ["error", "Failed"], ["startup_failure", "Failed"], ["timed_out", "Timed out"], ["action_required", "Action required"], ["stale", "Stale"]]) {
   statuses[key] = { icon: "✕", style: "danger", label, bucket: "failed" };
 }
 for (const [key, label] of [["cancelled", "Cancelled"], ["skipped", "Skipped"], ["neutral", "Neutral"]]) {
@@ -18,13 +18,14 @@ for (const [key, label] of [["cancelled", "Cancelled"], ["skipped", "Skipped"], 
 }
 export function createCI(repo: string, number: number, sha: string): CI {
   const id = `ci:${repo}#${number}:${sha}`;
-  return state.ciTabs[id] ?? { id, repo, number, sha, jobs: [], errors: [], loading: false, loaded: false,
+  return state.ciTabs[id] ?? { id, repo, number, sha, jobs: [], errors: [], loading: false, loaded: false, request: 0,
     counts: { passed: 0, pending: 0, failed: 0, skipped: 0 } };
 }
 function live(ci: CI) { return state.current?.ci === ci || state.ciTabs[ci.id] === ci; }
 export function refreshCI(ci: CI) {
   if (ci.loading || !live(ci)) return;
   ci.loading = true;
+  const request = ++ci.request;
   const jobs: CI["jobs"] = [], errors: string[] = [];
   let remaining = 2;
   const base = `repos/${ci.repo}/commits/${ci.sha}`;
@@ -33,7 +34,8 @@ export function refreshCI(ci: CI) {
     { path: `${base}/status?per_page=100`, query: ".statuses[] | @json", checks: false },
   ]) {
     gh(["api", "--paginate", source.path, "--jq", source.query], undefined, (text, err) => {
-      if (!live(ci)) { ci.loading = false; return; }
+      if (request !== ci.request) return;
+      if (!live(ci)) { ci.request++; ci.loading = false; return; }
       if (err) errors.push(err);
       else for (const line of lines(text)) {
         const parsed = decode<{ name?: string; context?: string; status?: string; conclusion?: string; state?: string }>(line), job = parsed.value;

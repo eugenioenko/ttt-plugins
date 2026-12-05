@@ -1,8 +1,8 @@
 # SDK source snapshot
 
-Source: [ttt-plugin-ts-template](https://github.com/eugenioenko/ttt-plugin-ts-template/tree/8b40dde7d01a112017a57f54ae27af19ce3d2061/sdk)
+Source: [ttt-plugin-ts-template](https://github.com/eugenioenko/ttt-plugin-ts-template/tree/4505e555d48690a54fb5505ead793047cbbee30b/sdk)
 
-Commit: `8b40dde7d01a112017a57f54ae27af19ce3d2061`
+Commit: `4505e555d48690a54fb5505ead793047cbbee30b`
 
 `build.mjs`, `host.d.ts`, `jsx.ts`, and `widgets.ts` are unchanged copies of that
 commit's SDK, under the same MIT license as this repository. Keeping a source

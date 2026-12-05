@@ -23,8 +23,8 @@ if args[:2] == ["pr", "list"]:
     result = [{"number": 7, "title": "Fixture change", "author": {"login": "contributor"}, "isDraft": False}]
 elif args[:2] == ["pr", "view"]:
     result = {"number": 7, "title": "Fixture change", "author": {"login": "contributor"}, "isDraft": False}
-elif args[:2] == ["pr", "diff"]:
-    requests = sum(c["args"] == args for c in calls)
+elif len(args) > 1 and "/compare/" in args[1]:
+    requests = sum(len(c["args"]) > 1 and "/compare/" in c["args"][1] for c in calls)
     if scenario == "refresh-merge" and requests == 2:
         sys.exit("Diff unavailable")
     updated = scenario == "refresh-merge" and requests > 1
@@ -56,7 +56,7 @@ else:
     changed = scenario in ("head-changed", "refresh-merge") and sum(c["args"] == args for c in calls) > 1
     result = {"number": 7, "title": "Updated title" if changed else "Fixture change", "body": "Review fixture", "state": "open",
               "html_url": "https://github.com/example/repo/pull/7", "user": {"login": "contributor"},
-              "head": {"sha": ("b" if changed else "a") * 40}}
+              "base": {"sha": "c" * 40}, "head": {"sha": ("b" if changed else "a") * 40}}
 print(json.dumps(result))
 '''
 
