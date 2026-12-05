@@ -5,7 +5,7 @@ import { state } from "../src/model";
 import type { PullResponse } from "../src/model";
 import { openPull, loadPulls, markMerged } from "../src/pulls";
 import { createCI, refreshCI } from "../src/ci";
-import { openReview } from "../src/review";
+import { openReview, openMerge } from "../src/review";
 import { openComments } from "../src/comments";
 import type { Panel, Button, Input, Checkbox, Container, Callback } from "../sdk/widgets";
 
@@ -54,6 +54,11 @@ function run() {
   check(displayed === "immutable diff" && state.current?.sha === detail.head.sha, "displayed revision mismatch");
   const pr = state.current!;
   response(next(), ""); response(next(), "");
+
+  const previous = state.current;
+  openPull(7); response(next(), detail); response(next(), " \n\t");
+  check(state.opening === undefined && state.current === previous && state.error.includes("no changes"), "empty diff left opening stuck");
+  check(displayed === "immutable diff", "empty diff replaced displayed view");
   openPull(7); response(next(), detail); response(next(), "refreshed immutable diff");
   check(state.current?.tab === pr.tab && displayed === "refreshed immutable diff", "refresh replaced detail identity");
   response(next(), ""); response(next(), "");
@@ -76,10 +81,15 @@ function run() {
   check(!state.loading && state.prs.length === 0, "pending list resurrected merged PR");
 
   state.current = pr; openReview(); render(dialog!);
+  inputs[0].on_change!("failed message"); render(dialog!); click("Comment"); render(dialog!);
+  check(inputs.length === 0, "pending review still has an input");
+  response(next(), "", "fetch failed"); render(dialog!);
+  check(inputs[0].value === "failed message", "failed review did not restore editable draft");
+  ttt.close_dialog(); openReview(); render(dialog!);
   inputs[0].on_change!("submitted message"); checks[0].on_change!(true);
   render(dialog!); click("&Approve & merge");
-  inputs[0].on_change!("unsent edit");
-  check(state.review?.message === "submitted message", "busy review accepted unsent edits");
+  render(dialog!);
+  check(inputs.length === 0 && state.review?.message === "submitted message", "busy review remains editable");
   ttt.close_dialog(); response(next(), detail);
   const approval = next();
   const payload = json.decode(approval.stdin!) as { body: string; event: string; commit_id: string };
@@ -87,8 +97,13 @@ function run() {
   response(approval, { id: 1 }); response(next(), "", "merge failed");
   check(state.review?.submitted === true && !state.review.busy, "approval retry lost after Escape");
   const retry = state.review;
+  openMerge(); render(dialog!); click("Cancel");
+  check(state.review === retry, "Merge cancel replaced approved draft");
   openReview(); render(dialog!); check(state.review === retry, "reopen replaced approved draft"); click("Retry merge");
-  check(next().args.includes("PUT"), "retry submitted another approval");
+  const mergeRetry = next();
+  check(mergeRetry.args.includes("PUT"), "retry submitted another approval");
+  response(mergeRetry, "", "still blocked"); render(dialog!); click("New review"); render(dialog!);
+  check(state.review !== retry && !state.review?.submitted && inputs.length === 1 && buttons.some(button => button.label === "Comment"), "cannot leave retry for a new comment");
   state.review = undefined; dialog = undefined; state.current = pr;
 
   openComments(); response(next(), ""); response(next(), "");

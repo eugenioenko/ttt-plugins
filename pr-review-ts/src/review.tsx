@@ -58,7 +58,7 @@ function closed(draft: Draft) {
   if (state.review === draft && !draft.busy && !draft.submitted) state.review = undefined;
 }
 export function openMerge() {
-  const draft = draftForCurrent(); if (!draft) return;
+  const draft = draftForCurrent(true); if (!draft) return;
   const pr = draft.pr;
   if (pr.status !== "OPEN") { ttt.notify("This pull request is already closed"); return; }
   const shown = ttt.open_dialog({ title: `Merge PR #${pr.number}`, width: 64, height: 7, on_close: () => closed(draft),
@@ -74,25 +74,34 @@ export function openMerge() {
   });
   if (shown) { draft.visible = true; state.review = draft; } else ttt.notify("Close the current dialog first");
 }
+function startNewReview(draft: Draft) {
+  if (draft.busy || state.review !== draft) return;
+  ttt.close_dialog(); state.review = undefined;
+  openReview();
+}
 export function openReview() {
   const draft = draftForCurrent(true); if (!draft) return;
   const shown = ttt.open_dialog({ title: `Review PR #${draft.pr.number}`, width: 76, height: 14, on_close: () => closed(draft),
     render: view(panel => {
       const [, height] = panel.size(), rows = Math.max(1, Math.min(6, height - 8));
       return <>
-        <label text={draft.pr.title} style="bold" /><label text="Message · Enter adds a line" style="muted" />
-        <box border padding_left={1} padding_right={1}>
-          <input placeholder="Write your review…" prefix=" " multiline min_rows={rows} max_rows={rows} autofocus value={draft.message} on_change={text => { if (!draft.busy && !draft.submitted) draft.message = text; }} />
+        <label text={draft.pr.title} style="bold" /><label text={draft.busy ? "Message · Read only during submission" : draft.submitted ? "Submitted message" : "Message · Enter adds a line"} style="muted" />
+        <box border height={rows + 2} padding_left={1} padding_right={1}>
+          {draft.busy || draft.submitted ? <vstack>{draft.message.split("\n").map(line => <label text={line} />)}</vstack> :
+            <input placeholder="Write your review…" prefix=" " multiline min_rows={rows} max_rows={rows} autofocus value={draft.message} on_change={text => { draft.message = text; }} />}
         </box>
         <box />
         <checkbox label="Merge after approval (squash)" checked={draft.merge} on_change={value => { if (!draft.busy) draft.merge = value; }} />
         <label text={draft.busy ? "Submitting…" : draft.error} style={draft.error !== "" ? "danger" : "muted"} />
         <hstack height={2} gap={1} padding_top={1}>
           <label text="" />
-          <button label="Cancel" padding_left={2} padding_right={2} on_click={() => { if (!draft.busy) ttt.close_dialog(); }} />
-          {draft.submitted ? <button label="Retry merge" padding_left={2} padding_right={2} on_click={() => { if (!draft.busy) mergePull(draft, "squash"); }} /> : <>
-            <button label="Comment" padding_left={2} padding_right={2} on_click={() => submitReview(draft, "COMMENT")} />
-            <button label={draft.merge ? "&Approve & merge" : "&Approve"} padding_left={2} padding_right={2} on_click={() => submitReview(draft, "APPROVE")} />
+          <button label="Cancel" padding_left={2} padding_right={2} disabled={draft.busy} on_click={() => { if (!draft.busy) ttt.close_dialog(); }} />
+          {draft.submitted ? <>
+            <button label="New review" padding_left={2} padding_right={2} disabled={draft.busy} on_click={() => startNewReview(draft)} />
+            <button label="Retry merge" padding_left={2} padding_right={2} disabled={draft.busy} on_click={() => { if (!draft.busy) mergePull(draft, "squash"); }} />
+          </> : <>
+            <button label="Comment" padding_left={2} padding_right={2} disabled={draft.busy} on_click={() => submitReview(draft, "COMMENT")} />
+            <button label={draft.merge ? "&Approve & merge" : "&Approve"} padding_left={2} padding_right={2} disabled={draft.busy} on_click={() => submitReview(draft, "APPROVE")} />
           </>}
         </hstack>
       </>;

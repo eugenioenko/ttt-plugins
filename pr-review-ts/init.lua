@@ -1547,6 +1547,7 @@ local gh = ____github.gh
 local decode = ____github.decode
 local repository = ____github.repository
 local fail = ____github.fail
+local trim = ____github.trim
 local ____ci = require("src.ci")
 local createCI = ____ci.createCI
 local refreshCI = ____ci.refreshCI
@@ -1623,6 +1624,10 @@ function ____exports.openPull(number)
                     end
                     if diffError then
                         failed(diffError)
+                        return
+                    end
+                    if trim(diff) == "" then
+                        failed("This pull request has no changes to show")
                         return
                     end
                     local id, viewError = ttt.open_changes({
@@ -2013,10 +2018,13 @@ return ____exports
  end,
 ["src.review"] = function(...) 
 local ____lualib = require("lualib_bundle")
+local __TS__StringSplit = ____lualib.__TS__StringSplit
+local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__SparseArrayNew = ____lualib.__TS__SparseArrayNew
 local __TS__SparseArrayPush = ____lualib.__TS__SparseArrayPush
 local __TS__SparseArraySpread = ____lualib.__TS__SparseArraySpread
 local ____exports = {}
+local reviewError, finish, mergePull, submitReview, draftForCurrent, closed, startNewReview
 local ttt = require("ttt")
 local json = require("ttt.json")
 local ____jsx = require("sdk.jsx")
@@ -2032,14 +2040,14 @@ local decode = ____github.decode
 local trim = ____github.trim
 local ____pulls = require("src.pulls")
 local markMerged = ____pulls.markMerged
-local function reviewError(draft, message)
+function reviewError(draft, message)
     draft.busy = false
     draft.error = message
     ttt.log("error", message)
     ttt.notify(message, "error")
     redraw()
 end
-local function finish(draft, message)
+function finish(draft, message)
     draft.busy = false
     if state.review == draft then
         if draft.visible then
@@ -2050,7 +2058,7 @@ local function finish(draft, message)
     ttt.notify(message)
     redraw()
 end
-local function mergePull(draft, method)
+function mergePull(draft, method)
     draft.busy = true
     draft.error = ""
     local pr = draft.pr
@@ -2088,7 +2096,7 @@ local function mergePull(draft, method)
         end
     )
 end
-local function submitReview(draft, event)
+function submitReview(draft, event)
     if draft.busy or draft.submitted then
         return
     end
@@ -2151,7 +2159,7 @@ local function submitReview(draft, event)
         end
     )
 end
-local function draftForCurrent(reuse)
+function draftForCurrent(reuse)
     if reuse == nil then
         reuse = false
     end
@@ -2178,14 +2186,183 @@ local function draftForCurrent(reuse)
         error = ""
     }
 end
-local function closed(draft)
+function closed(draft)
     draft.visible = false
     if state.review == draft and not draft.busy and not draft.submitted then
         state.review = nil
     end
 end
+function startNewReview(draft)
+    if draft.busy or state.review ~= draft then
+        return
+    end
+    ttt.close_dialog()
+    state.review = nil
+    ____exports.openReview()
+end
+function ____exports.openReview()
+    local draft = draftForCurrent(true)
+    if not draft then
+        return
+    end
+    local shown = ttt.open_dialog({
+        title = "Review PR #" .. tostring(draft.pr.number),
+        width = 76,
+        height = 14,
+        on_close = function() return closed(draft) end,
+        render = view(function(panel)
+            local ____, height = panel:size()
+            local rows = math.max(
+                1,
+                math.min(6, height - 8)
+            )
+            local ____h_17 = h
+            local ____array_16 = __TS__SparseArrayNew(
+                Fragment,
+                nil,
+                h("label", {text = draft.pr.title, style = "bold"}),
+                h("label", {text = draft.busy and "Message · Read only during submission" or (draft.submitted and "Submitted message" or "Message · Enter adds a line"), style = "muted"})
+            )
+            local ____h_12 = h
+            local ____temp_11 = {border = true, height = rows + 2, padding_left = 1, padding_right = 1}
+            local ____temp_10
+            if draft.busy or draft.submitted then
+                ____temp_10 = h(
+                    "vstack",
+                    nil,
+                    __TS__ArrayMap(
+                        __TS__StringSplit(draft.message, "\n"),
+                        function(____, line) return h("label", {text = line}) end
+                    )
+                )
+            else
+                ____temp_10 = h(
+                    "input",
+                    {
+                        placeholder = "Write your review…",
+                        prefix = " ",
+                        multiline = true,
+                        min_rows = rows,
+                        max_rows = rows,
+                        autofocus = true,
+                        value = draft.message,
+                        on_change = function(text)
+                            draft.message = text
+                        end
+                    }
+                )
+            end
+            __TS__SparseArrayPush(
+                ____array_16,
+                ____h_12("box", ____temp_11, ____temp_10),
+                h("box", nil),
+                h(
+                    "checkbox",
+                    {
+                        label = "Merge after approval (squash)",
+                        checked = draft.merge,
+                        on_change = function(value)
+                            if not draft.busy then
+                                draft.merge = value
+                            end
+                        end
+                    }
+                ),
+                h("label", {text = draft.busy and "Submitting…" or draft.error, style = draft.error ~= "" and "danger" or "muted"})
+            )
+            local ____h_15 = h
+            local ____array_14 = __TS__SparseArrayNew(
+                "hstack",
+                {height = 2, gap = 1, padding_top = 1},
+                h("label", {text = ""}),
+                h(
+                    "button",
+                    {
+                        label = "Cancel",
+                        padding_left = 2,
+                        padding_right = 2,
+                        disabled = draft.busy,
+                        on_click = function()
+                            if not draft.busy then
+                                ttt.close_dialog()
+                            end
+                        end
+                    }
+                )
+            )
+            local ____draft_submitted_13
+            if draft.submitted then
+                ____draft_submitted_13 = h(
+                    Fragment,
+                    nil,
+                    h(
+                        "button",
+                        {
+                            label = "New review",
+                            padding_left = 2,
+                            padding_right = 2,
+                            disabled = draft.busy,
+                            on_click = function() return startNewReview(draft) end
+                        }
+                    ),
+                    h(
+                        "button",
+                        {
+                            label = "Retry merge",
+                            padding_left = 2,
+                            padding_right = 2,
+                            disabled = draft.busy,
+                            on_click = function()
+                                if not draft.busy then
+                                    mergePull(draft, "squash")
+                                end
+                            end
+                        }
+                    )
+                )
+            else
+                ____draft_submitted_13 = h(
+                    Fragment,
+                    nil,
+                    h(
+                        "button",
+                        {
+                            label = "Comment",
+                            padding_left = 2,
+                            padding_right = 2,
+                            disabled = draft.busy,
+                            on_click = function() return submitReview(draft, "COMMENT") end
+                        }
+                    ),
+                    h(
+                        "button",
+                        {
+                            label = draft.merge and "&Approve & merge" or "&Approve",
+                            padding_left = 2,
+                            padding_right = 2,
+                            disabled = draft.busy,
+                            on_click = function() return submitReview(draft, "APPROVE") end
+                        }
+                    )
+                )
+            end
+            __TS__SparseArrayPush(____array_14, ____draft_submitted_13)
+            __TS__SparseArrayPush(
+                ____array_16,
+                ____h_15(__TS__SparseArraySpread(____array_14))
+            )
+            return ____h_17(__TS__SparseArraySpread(____array_16))
+        end)
+    })
+    if shown then
+        draft.visible = true
+        state.review = draft
+    else
+        ttt.notify("Close the current dialog first")
+    end
+end
 function ____exports.openMerge()
-    local draft = draftForCurrent()
+    local draft = draftForCurrent(true)
     if not draft then
         return
     end
@@ -2256,137 +2433,6 @@ function ____exports.openMerge()
                 )
             )
         ) end)
-    })
-    if shown then
-        draft.visible = true
-        state.review = draft
-    else
-        ttt.notify("Close the current dialog first")
-    end
-end
-function ____exports.openReview()
-    local draft = draftForCurrent(true)
-    if not draft then
-        return
-    end
-    local shown = ttt.open_dialog({
-        title = "Review PR #" .. tostring(draft.pr.number),
-        width = 76,
-        height = 14,
-        on_close = function() return closed(draft) end,
-        render = view(function(panel)
-            local ____, height = panel:size()
-            local rows = math.max(
-                1,
-                math.min(6, height - 8)
-            )
-            local ____h_14 = h
-            local ____array_13 = __TS__SparseArrayNew(
-                Fragment,
-                nil,
-                h("label", {text = draft.pr.title, style = "bold"}),
-                h("label", {text = "Message · Enter adds a line", style = "muted"}),
-                h(
-                    "box",
-                    {border = true, padding_left = 1, padding_right = 1},
-                    h(
-                        "input",
-                        {
-                            placeholder = "Write your review…",
-                            prefix = " ",
-                            multiline = true,
-                            min_rows = rows,
-                            max_rows = rows,
-                            autofocus = true,
-                            value = draft.message,
-                            on_change = function(text)
-                                if not draft.busy and not draft.submitted then
-                                    draft.message = text
-                                end
-                            end
-                        }
-                    )
-                ),
-                h("box", nil),
-                h(
-                    "checkbox",
-                    {
-                        label = "Merge after approval (squash)",
-                        checked = draft.merge,
-                        on_change = function(value)
-                            if not draft.busy then
-                                draft.merge = value
-                            end
-                        end
-                    }
-                ),
-                h("label", {text = draft.busy and "Submitting…" or draft.error, style = draft.error ~= "" and "danger" or "muted"})
-            )
-            local ____h_12 = h
-            local ____array_11 = __TS__SparseArrayNew(
-                "hstack",
-                {height = 2, gap = 1, padding_top = 1},
-                h("label", {text = ""}),
-                h(
-                    "button",
-                    {
-                        label = "Cancel",
-                        padding_left = 2,
-                        padding_right = 2,
-                        on_click = function()
-                            if not draft.busy then
-                                ttt.close_dialog()
-                            end
-                        end
-                    }
-                )
-            )
-            local ____draft_submitted_10
-            if draft.submitted then
-                ____draft_submitted_10 = h(
-                    "button",
-                    {
-                        label = "Retry merge",
-                        padding_left = 2,
-                        padding_right = 2,
-                        on_click = function()
-                            if not draft.busy then
-                                mergePull(draft, "squash")
-                            end
-                        end
-                    }
-                )
-            else
-                ____draft_submitted_10 = h(
-                    Fragment,
-                    nil,
-                    h(
-                        "button",
-                        {
-                            label = "Comment",
-                            padding_left = 2,
-                            padding_right = 2,
-                            on_click = function() return submitReview(draft, "COMMENT") end
-                        }
-                    ),
-                    h(
-                        "button",
-                        {
-                            label = draft.merge and "&Approve & merge" or "&Approve",
-                            padding_left = 2,
-                            padding_right = 2,
-                            on_click = function() return submitReview(draft, "APPROVE") end
-                        }
-                    )
-                )
-            end
-            __TS__SparseArrayPush(____array_11, ____draft_submitted_10)
-            __TS__SparseArrayPush(
-                ____array_13,
-                ____h_12(__TS__SparseArraySpread(____array_11))
-            )
-            return ____h_14(__TS__SparseArraySpread(____array_13))
-        end)
     })
     if shown then
         draft.visible = true

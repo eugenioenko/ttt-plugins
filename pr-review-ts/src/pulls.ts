@@ -2,7 +2,7 @@ import * as ttt from "ttt";
 import * as storage from "ttt.storage";
 import { state, redraw } from "./model";
 import type { PullItem, PullResponse } from "./model";
-import { gh, decode, repository, fail } from "./github";
+import { gh, decode, repository, fail, trim } from "./github";
 import { createCI, refreshCI } from "./ci";
 
 const merged: Record<string, boolean> = {};
@@ -79,6 +79,7 @@ export function openPull(number: number) {
     gh(["api", `repos/${repo}/compare/${pr.base.sha}...${pr.head.sha}`, "-H", "Accept: application/vnd.github.diff"], undefined, (diff, diffError) => {
       if (generation !== state.openGeneration) return;
       if (diffError) { failed(diffError); return; }
+      if (trim(diff) === "") { failed("This pull request has no changes to show"); return; }
       const [id, viewError] = ttt.open_changes({ id: pr.html_url, title: `PR #${number}: ${pr.title}`,
         description: `@${pr.user.login} · ${pr.html_url}\n\n${pr.body ?? ""}`, diff });
       if (!id) { failed(viewError ?? "Could not open changes"); return; }

@@ -192,8 +192,8 @@ def run_case(binary, scenario, action, merge=False, size="140x40"):
         }[scenario]
         commands += ['wait-for "' + expected + '"']
         if scenario == "retry-merge":
-            commands += ['key Tab', 'key Tab', 'key Tab', 'key Enter',
-                         'wait-for "Approved and merged PR #7"']
+            commands += ['key Escape', 'exec "PR Review TS: Review"', 'wait-for "Retry merge"',
+                         'key Tab', 'key Tab', 'key Tab', 'key Enter', 'wait-for "Approved and merged PR #7"']
         commands += ['quit']
         subprocess.run([binary, '--size', size, '--exec', '; '.join(commands)],
                        cwd=root, env=env, check=True, timeout=25, capture_output=True)

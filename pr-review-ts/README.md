@@ -27,7 +27,9 @@ Requires `gh` installed and authenticated (`gh auth login`), and a ttt build wit
 run asynchronously through `gh`; the plugin does not read authentication tokens.
 Reviews and merges target the displayed commit. If a new commit arrives, use
 **⋮ → Refresh** to inspect it before reviewing or merging. A failed merge can be retried
-without submitting another approval, even after closing and reopening Review.
+without submitting another approval, even after closing and reopening Review or
+cancelling the separate Merge dialog. Choose **New review** to leave retry mode
+and write a fresh comment. The message is read-only while a review is submitting.
 The displayed diff is fetched using the captured base and head commit SHAs.
 
 The **CI ()** checklist button opens the jobs tab. Separate counts beside it show passed
@@ -119,4 +121,4 @@ post actual reviews or merge pull requests. The plugin also needs
 
 ## Screenshots
 
-[Sidebar](docs/screenshots/sidebar.txt) · [Review dialog](docs/screenshots/dialog.txt) · [Merge dialog](docs/screenshots/merge-dialog.txt) · [CI](docs/screenshots/ci.txt) · [Timeline](docs/screenshots/timeline.txt) · [Reply](docs/screenshots/reply.txt) · [Resolved thread](docs/screenshots/resolve.txt)
+[Sidebar](docs/screenshots/sidebar.txt) · [Review dialog](docs/screenshots/dialog.txt) · [Merge retry](docs/screenshots/retry-dialog.txt) · [Merge dialog](docs/screenshots/merge-dialog.txt) · [CI](docs/screenshots/ci.txt) · [Timeline](docs/screenshots/timeline.txt) · [Reply](docs/screenshots/reply.txt) · [Resolved thread](docs/screenshots/resolve.txt)
