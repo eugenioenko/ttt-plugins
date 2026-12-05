@@ -10,6 +10,7 @@ export interface Element {
 type Props = { [K in WidgetName]: WidgetProps[K] & (K extends ContainerName ? { children?: Child } : {}) };
 declare global {
   namespace JSX {
+    type ElementType = WidgetName | Component<never>;
     type Element = import("./jsx").Element;
     interface ElementChildrenAttribute { children: {} }
     interface IntrinsicElements extends Props {}
@@ -19,7 +20,12 @@ declare global {
 export function h(type: Element["type"], props: object | null, ...children: Child[]): Element {
   // Lua's # operator is undefined for sparse tables; JSX may pass nil children.
   const compact: Child[] = [];
-  for (let i = 1; i <= select("#", ...children); i++) {
+  const count = select("#", ...children);
+  if (count === 0) {
+    const child = (props as { children?: Child } | null)?.children;
+    if (child !== undefined && child !== null) compact.push(child);
+  }
+  for (let i = 1; i <= count; i++) {
     const [child] = select(i, ...children);
     if (child !== undefined && child !== null && child !== false && child !== true) compact.push(child);
   }

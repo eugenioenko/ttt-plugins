@@ -578,9 +578,16 @@ local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign
 local ____exports = {}
 function ____exports.h(____type, props, ...)
     local compact = {}
+    local count = select("#", ...)
+    if count == 0 then
+        local child = props and props.children
+        if child ~= nil and child ~= nil then
+            compact[#compact + 1] = child
+        end
+    end
     do
         local i = 1
-        while i <= select("#", ...) do
+        while i <= count do
             local child = select(i, ...)
             if child ~= nil and child ~= nil and child ~= false and child ~= true then
                 compact[#compact + 1] = child
