@@ -1,0 +1,15 @@
+{
+    "name": "command-frequency",
+    "displayName": "Command Frequency",
+    "description": "Keep a private local count of executed commands",
+    "version": "0.1.0",
+    "author": "byterotom",
+    "entry": "plugin.lua",
+    "api": 1,
+    "permissions": {
+        "panel.editor": true,
+        "commands": true,
+        "events.command": true,
+        "storage": true
+    }
+}
