@@ -15,6 +15,10 @@ The plugin stores command IDs, counts, resolved bindings, and local timestamps i
 
 Installing the plugin requests the `events.command` permission. Approve it to enable counting.
 
+## Requirements
+
+This plugin requires a TTT host with PR [`eugenioenko/ttt#2019`](https://github.com/eugenioenko/ttt/pull/2019), which adds `command.execute` and the `events.command` permission. Host `main` before that PR does not register the plugin correctly.
+
 ## Notes
 
 The report shows the command's registered display binding. Palette, menu, script, plugin, and internal executions can leave it empty when the command has no keybinding.

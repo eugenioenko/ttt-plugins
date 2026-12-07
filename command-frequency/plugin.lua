@@ -115,11 +115,14 @@ local function reset_counts()
 			local removed, err = pcall(storage.remove, key)
 			if not removed then
 				report_error(err)
-				return
+				break
+			end
+			local id = key:match("^command:(.+)$")
+			if id then
+				counts[id] = nil
 			end
 		end
 	end
-	counts = {}
 	last_error = nil
 	if report_panel then
 		report_panel:redraw()
