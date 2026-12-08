@@ -149,4 +149,6 @@ Each plugin lives in its own subdirectory with a `plugin.ttt.json` manifest.
 
 ## Creating a Plugin
 
+If you publish a plugin in this repository, you're welcome to credit yourself and your collaborators in the plugin's README. You can also add linked GitHub handles in the **Contributed by** column where the listing has one. Attribution is optional.
+
 See the [Plugin Authoring Guide](https://github.com/eugenioenko/ttt/blob/main/docs-web/src/content/docs/guides/plugin-authoring.md) for the full API reference and [Testing Plugins](https://github.com/eugenioenko/ttt/blob/main/docs-web/src/content/docs/guides/plugin-testing.md) for the headless test harness. Agents working in this repository should read [AGENT.md](AGENT.md).
