@@ -85,7 +85,7 @@ Language packs translate the core interface. Requires TTT 1.12.0 or later. Insta
 | [ttt-i18n-nb](ttt-i18n-nb/) | Norwegian Bokmål — Norsk bokmål |
 | [ttt-i18n-nl](ttt-i18n-nl/) | Dutch — Nederlands |
 | [ttt-i18n-pl](ttt-i18n-pl/) | Polish — Polski |
-| [ttt-i18n-pt-br](ttt-i18n-pt-br/) | Brazilian Portuguese — Português (Brasil) |
+| [ttt-i18n-pt-br](ttt-i18n-pt-br/) | Brazilian Portuguese — Português |
 | [ttt-i18n-ro](ttt-i18n-ro/) | Romanian — Română |
 | [ttt-i18n-ru](ttt-i18n-ru/) | Russian — Русский |
 | [ttt-i18n-sl](ttt-i18n-sl/) | Slovenian — Slovenščina |
