@@ -1,11 +1,11 @@
 {
   "author": "eugenioenko",
   "description": "TTT code editor interface in Brazilian Portuguese",
-  "displayName": "Português (Brasil) Language Pack",
+  "displayName": "Português Language Pack",
   "languages": [
     {
       "locale": "pt-BR",
-      "name": "Português (Brasil)",
+      "name": "Português",
       "path": "messages.json",
       "sourceCommit": "226d5d4bd4c85a035ded1827ba1d63b49212af73",
       "tttVersion": "dev"
