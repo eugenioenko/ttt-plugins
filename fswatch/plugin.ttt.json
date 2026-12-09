@@ -1,0 +1,16 @@
+{
+  "name": "fswatch",
+  "displayName": "fswatch",
+  "description": "Refresh the Changes panel as soon as files change on disk, using fswatch",
+  "version": "0.1.0",
+  "author": "eugenioenko",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "editor.read": true,
+    "system.exec": [
+      "fswatch",
+      "git"
+    ]
+  }
+}

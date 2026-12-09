@@ -11,6 +11,7 @@ Community plugins for the [ttt terminal text editor](https://github.com/eugenioe
 | [color-picker](color-picker/) | Color picker with hex/RGB support | |
 | [command-frequency](command-frequency/) | Keep a private local count of executed commands | |
 | [docker-manager](docker-manager/) | Docker and Podman container management sidebar | |
+| [fswatch](fswatch/) | Refresh the Changes panel as soon as files change on disk | |
 | [go-test-runner](go-test-runner/) | Run and view Go test results | |
 | [http-client](http-client/) | HTTP request client | |
 | [json-viewer](json-viewer/) | JSON tree viewer for the current file | |
