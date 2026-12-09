@@ -182,6 +182,20 @@ def test_kill_asks_first(box):
     assert box.names() == ["zeta"], box.names()
 
 
+def test_inline_kill_asks_first(box):
+    box.tmux("new-session", "-d", "-s", "work")
+    screen = box.run("wait-for work")
+    lines = screen.splitlines()
+    y, row = next((y, row) for y, row in enumerate(lines) if "│ work " in row)
+    assert "✕ ⋮" in row, row
+    click = f"click {row.index('✕')} {y}"
+    box.run(f'wait-for work; {click}; wait-for "Kill tmux session"; key enter')
+    assert box.names() == ["work"], "Cancel killed the session"
+    box.run(f'wait-for work; {click}; wait-for "Kill tmux session"; key tab; key enter; '
+            'wait-for "No tmux sessions"')
+    assert box.names() == [], box.names()
+
+
 def test_reused_session_id_is_not_killed(box):
     box.tmux("new-session", "-d", "-s", "work")
     ready = box.root / "ready.txt"
