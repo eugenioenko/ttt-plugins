@@ -11,10 +11,10 @@ local ARGS = {
   "--event", "Created", "--event", "Updated", "--event", "Removed",
   "--event", "Renamed", "--event", "MovedFrom", "--event", "MovedTo",
   "--event", "AttributeModified",
-  "-e", "/\\.git/", "-e", "/\\.jj/", "-e", "/node_modules/",
+  "-e", "/\\.git/", "-e", "/\\.jj/",
 }
 
-local proc, folders_key, gen, plan_gen = nil, nil, 0, 0
+local proc, watch_key, gen, planning = nil, nil, 0, false
 local started, backoff = 0, 0
 local throttled, pending = false, false
 local missing_notified = false
@@ -147,26 +147,29 @@ local function plan(folders, done)
   end
 end
 
+-- Runs on every tick, so a changed .gitignore, a new ignored directory or a
+-- failed git query is picked up on the next one.
 local function sync()
+  if planning then
+    return
+  end
+  planning = true
   automation.run("session", "", function(session, err)
     if err or type(session) ~= "table" then
+      planning = false
       return
     end
     local folders = {}
     for _, path in ipairs(session.workspaces or {}) do
       folders[#folders + 1] = path
     end
-    local key = table.concat(folders, "\n")
-    if key == folders_key then
-      return
-    end
-    folders_key = key
-    plan_gen = plan_gen + 1
-    local my_plan = plan_gen
     plan(folders, function(watch)
-      if my_plan ~= plan_gen then
+      planning = false
+      local key = table.concat(watch.roots, "\n") .. "\n\n" .. table.concat(watch.excludes, "\n")
+      if key == watch_key then
         return
       end
+      watch_key = key
       backoff = 0
       start(watch)
     end)
