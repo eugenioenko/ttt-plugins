@@ -1,0 +1,25 @@
+{
+  "name": "lang-fortran",
+  "displayName": "Fortran Syntax Highlighting",
+  "description": "Syntax highlighting for Free-Form Fortran (>= .f90) and Fixed-Form Fortran (.f, .f77, .for)",
+  "version": "0.1.0",
+  "author": "cfelipesp",
+  "api": 1,
+  "grammars": [
+    {
+      "path": "syntaxes/fortran_fixed-form.tmLanguage.json",
+      "language": "Fortran (fixed-form)",
+      "fileTypes": [
+        "f", "F", "f77", "F77", "for", "FOR"
+      ]
+    },
+    {
+      "path": "syntaxes/fortran_free-form.tmLanguage.json",
+      "language": "Fortran (free-form)",
+      "fileTypes": [
+        "f90", "F90", "f95", "F95", "f03", "F03", "f08", 
+        "F08", "f18", "F18", "fpp", "FPP", "pf", "PF"
+      ]
+    }
+  ]
+}
