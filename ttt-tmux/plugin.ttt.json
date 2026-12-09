@@ -2,7 +2,7 @@
   "name": "ttt-tmux",
   "displayName": "tmux",
   "description": "Open, rename, detach and kill tmux sessions from the sidebar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "eugenioenko",
   "entry": "init.lua",
   "api": 1,

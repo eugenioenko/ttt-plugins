@@ -393,7 +393,11 @@ end
 local function session_items()
   local items = {}
   for _, session in ipairs(sessions) do
-    items[#items + 1] = {id = session.key, label = session.name}
+    items[#items + 1] = {
+      id = session.key,
+      label = session.name,
+      actions = {{icon = "✕", command = "kill"}},
+    }
   end
   return items
 end
