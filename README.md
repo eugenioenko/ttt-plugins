@@ -22,6 +22,7 @@ Community plugins for the [ttt terminal text editor](https://github.com/eugenioe
 | [plist-viewer](plist-viewer/) | Binary plist (bplist00) tree viewer for macOS/iOS files ([manual install](plist-viewer/#install) until available in the registry) | [@danielmrdev](https://github.com/danielmrdev) |
 | [port-finder](port-finder/) | Find and kill processes listening on TCP ports | |
 | [pr-review](pr-review/) | Browse GitHub pull requests, read comments, and submit reviews or approvals |
+| [pr-review-ts](pr-review-ts/) | TypeScript/JSX edition of PR Review; independent of the original | |
 | [terminal-theme](terminal-theme/) | Generate a TTT theme snapshot from the running terminal's palette | [@danielmrdev](https://github.com/danielmrdev) |
 | [todo-scanner](todo-scanner/) | Scan workspace for TODO/FIXME/HACK/NOTE comments | |
 | [ttt-tmux](ttt-tmux/) | Open, rename, detach and kill tmux sessions from the sidebar | |
