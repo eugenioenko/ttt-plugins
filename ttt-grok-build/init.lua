@@ -623,8 +623,8 @@ end)
 -- If Grok was opened first in an empty editor and no non-Grok tab has been
 -- seen since, nothing is closed. Resize, sidebar toggles and idle send no
 -- tab.change, so they do not trigger anything.
--- Nothing here ever closes a Grok tab or the Grok group: when the user closes
--- the last file, the Grok tabs simply stay open (as the only group).
+-- Closing the last non-Grok tab closes the Grok tabs too, once they are the
+-- only group and other tabs had been open while a Grok tab was open.
 --
 -- Every tab.change (events.editor, sent for every kind of tab) schedules one
 -- check 50 ms later, outside the event callback. The check reads ttt's
