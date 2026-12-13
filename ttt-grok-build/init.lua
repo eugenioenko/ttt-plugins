@@ -713,16 +713,14 @@ end)
 -- Keep the Grok tabs in their own group, and close them when the last other
 -- tab is gone.
 --
--- Auto-close (0.6.2): when the user closes the last non-Grok tab (any kind:
--- code, plain text, untitled, Settings, terminal tab; however it was closed),
--- ttt removes the emptied group and the Grok tabs become the only group. If
--- non-Grok tabs existed before while a Grok tab was open, the plugin then
--- closes its own Grok tabs, so the editor is back to its normal empty state.
+-- Auto-close runs only when the last non-Grok tab is closed while it is the
+-- active tab (code, plain text, untitled, Settings, or a terminal tab). ttt
+-- removes that group, and if other tabs had been open while a Grok tab was
+-- open, the plugin closes its own Grok tabs. Closing a background tab leaves
+-- the Grok tabs open on purpose; the next tab change tidies the layout.
 -- If Grok was opened first in an empty editor and no non-Grok tab has been
 -- seen since, nothing is closed. Resize, sidebar toggles and idle send no
 -- tab.change, so they do not trigger anything.
--- Closing the last non-Grok tab closes the Grok tabs too, once they are the
--- only group and other tabs had been open while a Grok tab was open.
 --
 -- Every tab.change (events.editor, sent for every kind of tab) schedules one
 -- check 50 ms later, outside the event callback. The check reads ttt's
