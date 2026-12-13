@@ -2,7 +2,7 @@
   "name": "ttt-grok-build",
   "displayName": "Grok Build",
   "description": "Chat with the Grok Build coding agent (grok CLI) in a right-hand editor split, signed in with your own grok.com account.",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "author": "pavelaron",
   "entry": "init.lua",
   "api": 1,

@@ -44,6 +44,9 @@ local check_layout
 local schedule_check
 local set_busy
 local clear_busy_later
+local read_layout
+local split_then
+local is_grok_key
 
 local layout = {
   scheduled = false,  -- a check is already queued
@@ -57,8 +60,8 @@ local layout = {
 
 local sessions = {}     -- tab id -> session
 local open_order = {}   -- tab ids, oldest first
-local recent_id = nil   -- most recently shown/opened Grok tab
-local active_id = nil   -- Grok tab whose panel was drawn last (best guess of the active one)
+local recent_id = nil   -- most recently activated Grok tab
+local active_id = nil   -- Grok tab the user activated last (Close Chat / Cancel)
 local tick = 0
 local active_tick = 0
 
@@ -81,20 +84,35 @@ local function tab_title(n)
   return "Grok " .. n
 end
 
--- Context from the active buffer: selection if any, otherwise the file path.
-local function editor_context(include_buffer)
-  if not editor.file_path then return "" end
-  local path = editor.file_path() or ""
-  if include_buffer and path ~= "" then
+local function session_current(s)
+  return s and s.open and sessions[s.id] == s
+end
+
+-- Snapshot taken when the user submits, so a file switch during the sign-in
+-- check does not change the path or selection that gets sent.
+local function capture_context(include_buffer)
+  local path = ""
+  if editor.file_path then path = editor.file_path() or "" end
+  local selection = ""
+  if not include_buffer and editor.selection_text then
+    selection = editor.selection_text() or ""
+  end
+  return {
+    path = path,
+    selection = selection,
+    include_buffer = include_buffer and true or false,
+  }
+end
+
+local function context_prefix(ctx)
+  ctx = ctx or {}
+  if ctx.include_buffer and ctx.path ~= "" then
     -- The agent reads the file itself; don't put file contents on the command line.
-    return "Active file: @" .. path .. "\n\n"
+    return "Active file: @" .. ctx.path .. "\n\n"
   end
-  local sel = editor.selection_text and editor.selection_text() or ""
   local parts = {}
-  if path ~= "" then parts[#parts + 1] = "Active file: " .. path end
-  if sel ~= "" then
-    parts[#parts + 1] = "Selected text:\n" .. sel
-  end
+  if (ctx.path or "") ~= "" then parts[#parts + 1] = "Active file: " .. ctx.path end
+  if (ctx.selection or "") ~= "" then parts[#parts + 1] = "Selected text:\n" .. ctx.selection end
   if #parts == 0 then return "" end
   return table.concat(parts, "\n") .. "\n\n"
 end
@@ -135,8 +153,30 @@ end
 
 local send_now -- forward declaration
 
+-- Prompts held while signed out. Skips a tab that is already in its own
+-- sign-in check (that check's callback sends the prompt) and a tab that is
+-- closed or already running.
+local function deliver_pending()
+  for _, s in pairs(sessions) do
+    local p = s.pending
+    if p and not s.preflight and not s.running and session_current(s) then
+      s.pending = nil
+      send_now(s, p.prompt, p.context)
+    end
+  end
+end
+
 -- Ask the CLI whether someone is signed in. Calls done() afterwards.
 local auth_waiters = {}
+
+local function finish_auth(auth)
+  if auth == "account" or auth == "apikey" then
+    deliver_pending()
+  end
+  local waiters = auth_waiters
+  auth_waiters = {}
+  for _, w in ipairs(waiters) do w(auth) end
+end
 
 local function check_auth(done, quiet)
   if done then auth_waiters[#auth_waiters + 1] = done end
@@ -152,18 +192,14 @@ local function check_auth(done, quiet)
     auth_state.auth, auth_state.auth_detail = auth, detail or ""
     auth_state.auth_busy = false
     redraw_all()
-    local waiters = auth_waiters
-    auth_waiters = {}
-    for _, w in ipairs(waiters) do w(auth) end
+    finish_auth(auth)
   end)
   if not ok or handle == nil then
     -- grok could not be started (not installed, or not on ttt's PATH).
     auth_state.auth, auth_state.auth_detail = "missing", tostring(handle)
     auth_state.auth_busy = false
     redraw_all()
-    local waiters = auth_waiters
-    auth_waiters = {}
-    for _, w in ipairs(waiters) do w("missing") end
+    finish_auth("missing")
   end
 end
 
@@ -204,11 +240,6 @@ local function sign_in()
       if auth == "account" or auth == "apikey" then
         stop_login_watch()
         ttt.notify("Signed in to Grok Build.")
-        for _, s in pairs(sessions) do
-          local p = s.pending
-          s.pending = nil
-          if p and s.open then send_now(s, p.prompt, p.include_buffer) end
-        end
       elseif not open or ticks >= 100 then
         stop_login_watch()
       end
@@ -222,14 +253,15 @@ local function offer_sign_in()
   end)
 end
 
-send_now = function(s, prompt, include_buffer)
+send_now = function(s, prompt, context)
+  if not session_current(s) or s.running then return end
   add(s, "user", prompt)
   s.input = ""
   s.running = true
   s.status = "Grok is thinking..."
   redraw(s)
 
-  local full = editor_context(include_buffer) .. prompt
+  local full = context_prefix(context) .. prompt
   -- No -m: use the model the signed-in account defaults to.
   local args = { "--no-auto-update", "-p", full, "--output-format", "json" }
   -- Resume this tab's own session; the first prompt starts a new one.
@@ -245,8 +277,9 @@ send_now = function(s, prompt, include_buffer)
   }, function(result)
     s.running = false
     s.handle = nil
-    local combined = (result.stdout or "") .. "\n" .. (result.stderr or "")
-    local ok, data = pcall(json.decode, result.stdout)
+    local stderr = result.stderr or ""
+    local stdout = result.stdout or ""
+    local ok, data = pcall(json.decode, stdout)
     if ok and type(data) == "table" and type(data.sessionId) == "string" and data.sessionId ~= "" then
       s.session_id = data.sessionId
     end
@@ -258,15 +291,22 @@ send_now = function(s, prompt, include_buffer)
     elseif looks_missing(result) then
       auth_state.auth = "missing"
       s.status = ""
-    elseif combined:find("Not signed in", 1, true) then
-      auth_state.auth = "signed_out"
-      add(s, "error", "Not signed in to Grok Build.")
-      s.status = ""
-      offer_sign_in()
     elseif result.exit_code ~= 0 then
-      local msg = result.stderr ~= "" and result.stderr or result.stdout
-      add(s, "error", "grok exited with " .. tostring(result.exit_code) .. ":\n" .. msg)
-      s.status = ""
+      -- Assistant text lives in the JSON text field. Only a failed command's
+      -- diagnostic output can mean "not signed in"; a successful answer that
+      -- mentions that phrase is a normal reply.
+      local assistant = ok and type(data) == "table" and type(data.text) == "string" and data.text ~= ""
+      local diagnostic = assistant and stderr or (stdout .. "\n" .. stderr)
+      if diagnostic:find("Not signed in", 1, true) then
+        auth_state.auth = "signed_out"
+        add(s, "error", "Not signed in to Grok Build.")
+        s.status = ""
+        if session_current(s) then offer_sign_in() end
+      else
+        local msg = stderr ~= "" and stderr or stdout
+        add(s, "error", "grok exited with " .. tostring(result.exit_code) .. ":\n" .. msg)
+        s.status = ""
+      end
     else
       if ok and type(data) == "table" and data.text then
         add(s, "assistant", data.text)
@@ -288,23 +328,40 @@ send_now = function(s, prompt, include_buffer)
   s.handle = handle
 end
 
--- Public entry: check sign-in first, then send.
+-- Public entry: reserve the tab, snapshot the editor, then check sign-in.
+-- Returns true when the prompt was accepted (the input may be cleared).
 local function send(s, prompt, include_buffer)
   prompt = (prompt or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  if prompt == "" or s.running then return end
+  if prompt == "" or s.running or s.preflight or not session_current(s) then return false end
+  local context = capture_context(include_buffer)
+  s.preflight_seq = (s.preflight_seq or 0) + 1
+  local token = s.preflight_seq
+  s.preflight = token
+  s.pending = { prompt = prompt, context = context }
   check_auth(function(auth)
-    if auth == "account" or auth == "apikey" then
-      send_now(s, prompt, include_buffer)
-    elseif auth == "signed_out" then
-      s.pending = { prompt = prompt, include_buffer = include_buffer }
-      offer_sign_in()
-    elseif auth == "missing" then
-      ttt.notify("Grok Build CLI not found. Install: " .. INSTALL_CMD, "warn")
-    else
-      -- Couldn't tell; let grok itself report the problem.
-      send_now(s, prompt, include_buffer)
+    if s.preflight ~= token then return end
+    s.preflight = nil
+    if not session_current(s) then
+      s.pending = nil
+      return
     end
+    if auth == "signed_out" then
+      offer_sign_in()
+      return
+    end
+    if auth == "missing" then
+      s.pending = nil
+      ttt.notify("Grok Build CLI not found. Install: " .. INSTALL_CMD, "warn")
+      return
+    end
+    -- account, apikey, or unknown. deliver_pending may already have sent a
+    -- prompt that was waiting from an earlier sign-out; this one is still
+    -- held because preflight was set.
+    local p = s.pending
+    s.pending = nil
+    if p and not s.running then send_now(s, p.prompt, p.context) end
   end)
+  return true
 end
 
 local function cancel(s)
@@ -337,6 +394,9 @@ local function mark_recent(s)
   tick = tick + 1
   s.recent_tick = tick
   recent_id = s.id
+  active_tick = active_tick + 1
+  s.last_active = active_tick
+  active_id = s.id
 end
 
 -- The chat lives in editor tabs. ttt has no right sidebar, so the first tab is
@@ -389,6 +449,8 @@ local function tab_options(s, focus)
     on_close = function()
       s.open = false
       s.panel = nil
+      s.pending = nil
+      s.preflight = nil
       cancel(s)
       -- A closed tab's id can already belong to a newer tab, so only touch
       -- the shared state when this record is still the current one.
@@ -405,6 +467,21 @@ local function tab_options(s, focus)
   }
 end
 
+-- Non-Grok tabs already open count immediately, so closing the last one
+-- before the deferred layout check still auto-closes the chat.
+local function remember_other_tabs()
+  local state = read_layout()
+  if not state then return end
+  for _, g in ipairs(state.groups) do
+    for _, key in ipairs(g.tabs) do
+      if not is_grok_key(key) then
+        layout.had_other = true
+        return
+      end
+    end
+  end
+end
+
 -- Open the first Grok tab in a new right-hand split.
 local function open_first_tab(focus)
   local s = new_session_record()
@@ -412,17 +489,30 @@ local function open_first_tab(focus)
   -- move the chat tab into the new split. Moving a tab into a split whose
   -- only tab is the untouched empty "untitled" placeholder replaces that
   -- placeholder, so the right split shows only the Grok tab.
-  -- Grok opened while no Grok tab was open: nothing seen yet.
   layout.had_other = false
+  remember_other_tabs()
   ttt.open_tab(tab_options(s, true))
   s.open = true
   mark_recent(s)
-  -- editor.split is skipped while an overlay is open or at the split limit;
-  -- then the move does nothing useful and the chat stays in the current group.
-  ttt.exec_command("editor.split")
-  ttt.focus_tab(s.id)
-  ttt.exec_command("editor.moveToOtherGroup")
-  if focus ~= false then ttt.focus_tab(s.id) end
+  -- editor.split is a no-op under an overlay or at the group limit, and the
+  -- new group's rectangle exists only after a frame. Move only once that
+  -- group is laid out; otherwise the chat stays in the current group.
+  set_busy(true)
+  split_then(function(created)
+    if not session_current(s) then
+      clear_busy_later(50)
+      return
+    end
+    if not created then
+      if focus ~= false then ttt.focus_tab(s.id) end
+      clear_busy_later(50)
+      return
+    end
+    ttt.focus_tab(s.id)
+    ttt.exec_command("editor.moveToOtherGroup")
+    if focus ~= false then ttt.focus_tab(s.id) end
+    clear_busy_later(150)
+  end)
   return s
 end
 
@@ -453,7 +543,7 @@ open_new_tab = function()
 end
 
 local function close_chat()
-  -- Close the Grok tab that was drawn last (the visible one), else the most recent.
+  -- Close the Grok tab the user activated last, else the most recent.
   local target = active_id and sessions[active_id]
   if not (target and target.open) then target = most_recent_open() end
   if target then ttt.close_tab(target.id) end
@@ -481,11 +571,6 @@ end
 make_render = function(s)
   return function(panel)
     s.panel = panel
-    active_id = s.id
-    if s.last_active ~= active_tick then
-      active_tick = active_tick + 1
-      s.last_active = active_tick
-    end
     render_auth(panel)
     panel:scrollview({
       follow = true,
@@ -501,9 +586,17 @@ make_render = function(s)
     panel:input({
       value = s.input,
       placeholder = s.running and "Working..." or "Ask Grok Build...",
-      clear_on_submit = true,
       on_change = function(v) s.input = v end,
-      on_submit = function(v) mark_recent(s); send(s, v or s.input, false) end,
+      on_submit = function(v)
+        mark_recent(s)
+        local text = v or s.input
+        if send(s, text, false) then
+          s.input = ""
+        else
+          s.input = text
+        end
+        redraw(s)
+      end,
     })
     -- One row of buttons. The row gets a fixed height of 1: an hstack reports
     -- height 0 otherwise, and the root vstack treats height-0 children as
@@ -522,10 +615,10 @@ make_render = function(s)
           end })
         end
         local buttons = {
-          { "Sign in", function() sign_in() end },
-          { "Check sign-in", function() check_auth() end },
-          { "New session", function() open_new_tab() end },
-          { "Cancel", function() cancel(s) end },
+          { "Sign in", function() mark_recent(s); sign_in() end },
+          { "Check sign-in", function() mark_recent(s); check_auth() end },
+          { "New session", function() mark_recent(s); open_new_tab() end },
+          { "Cancel", function() mark_recent(s); cancel(s) end },
         }
         -- Equal shares only when each share fits the longest label
         -- ("Check sign-in" plus padding); otherwise plain label-width buttons,
@@ -543,7 +636,7 @@ make_render = function(s)
   end
 end
 
--- Commands act on the Grok tab that was drawn last, else the most recent one.
+-- Commands act on the Grok tab the user activated last, else the most recent one.
 local function command_session()
   local s = active_id and sessions[active_id]
   if s and s.open then return s end
@@ -591,8 +684,9 @@ ttt.register({
   },
   keybindings = {
     { key = "ctrl+k g", command = "grokBuild.focus" },
-    -- Ctrl+G is ttt's Go to Line, so use Ctrl+Shift+G.
-    { key = "ctrl+shift+g", command = "grokBuild.newSession" },
+    -- Ctrl+G is Go to Line, and Ctrl+Shift chords are unreliable in many
+    -- terminals. Ctrl+K N is free in ttt 1.13.0's default map.
+    { key = "ctrl+k n", command = "grokBuild.newSession" },
   },
 })
 
@@ -646,7 +740,7 @@ end)
 local events = require("ttt.events")
 local GROK_KEY_PREFIX = "plugin:ttt-grok-build:"
 
-local function is_grok_key(key)
+is_grok_key = function(key)
   return type(key) == "string" and key:sub(1, #GROK_KEY_PREFIX) == GROK_KEY_PREFIX
 end
 
@@ -663,7 +757,7 @@ end
 -- last key is "widget_tree"; only that subtree is decoded, because the rest
 -- (buffer text, raw terminal output) can be large and is not needed.
 -- Returns { groups = { { tabs, active, ... } }, overlay = bool } or nil, err.
-local function read_layout()
+read_layout = function()
   if not ttt.debug then return nil, "ttt.debug is not available" end
   local t0 = os.clock()
   local ok, text, err = pcall(ttt.debug)
@@ -693,6 +787,7 @@ local function read_layout()
       tabs = tabs,
       active = tonumber(props.active_tab) or -1,
       focused = props.active_group == true,
+      rect = node.rect,
     }
   end
   -- ttt's top-level "tabs" / "active_tab" describe the active group (the one
@@ -736,6 +831,48 @@ local function read_layout()
     active_group = active_group,
     overlay = text:find('"overlay":%s*{') ~= nil,
   }
+end
+
+local function groups_laid_out(state)
+  if not state or #state.groups == 0 then return false end
+  for _, g in ipairs(state.groups) do
+    local r = g.rect
+    if type(r) ~= "table" or (tonumber(r.w) or 0) <= 0 or (tonumber(r.h) or 0) <= 0 then
+      return false
+    end
+  end
+  return true
+end
+
+-- editor.split does nothing under an overlay or at the group limit, and the
+-- new group's rectangle is assigned on the next frame. done(true) only after
+-- a new group exists and every group has a rectangle, so moveToOtherGroup's
+-- neighbor lookup can see the split that was just created. done(false) leaves
+-- the chat in the current group.
+split_then = function(done)
+  local before = read_layout()
+  local before_n = before and #before.groups or nil
+  if not before_n or before.overlay then
+    done(false)
+    return
+  end
+  ttt.exec_command("editor.split")
+  local tries = 0
+  local function attempt()
+    tries = tries + 1
+    local state = read_layout()
+    local grew = state and #state.groups > before_n
+    if grew and not state.overlay and groups_laid_out(state) then
+      done(true)
+      return
+    end
+    if tries >= 6 then
+      done(false)
+      return
+    end
+    ttt.set_timeout(50, attempt)
+  end
+  ttt.set_timeout(50, attempt)
 end
 
 -- Move every Grok tab into a new right-hand group, then focus the user's tab
@@ -865,6 +1002,23 @@ check_layout = function()
     end
     return
   end
+  local groks, others = 0, 0
+  for _, g in ipairs(state.groups) do
+    for _, key in ipairs(g.tabs) do
+      if is_grok_key(key) then groks = groks + 1 else others = others + 1 end
+    end
+  end
+  -- Record other tabs even while an overlay delays the move, so a later
+  -- snapshot that sees only Grok tabs can still auto-close.
+  if others > 0 then layout.had_other = true end
+  if state.active_group then
+    local g = state.groups[state.active_group]
+    local key = g and g.tabs[g.active + 1]
+    if is_grok_key(key) then
+      local s = sessions[key:sub(#GROK_KEY_PREFIX + 1)]
+      if session_current(s) then mark_recent(s) end
+    end
+  end
   -- editor.split does nothing while an overlay is open; look again shortly.
   if state.overlay then
     if layout.retries < 5 then
@@ -874,13 +1028,6 @@ check_layout = function()
     return
   end
   layout.retries = 0
-  local groks, others = 0, 0
-  for _, g in ipairs(state.groups) do
-    for _, key in ipairs(g.tabs) do
-      if is_grok_key(key) then groks = groks + 1 else others = others + 1 end
-    end
-  end
-  if others > 0 then layout.had_other = true end
   if #state.groups == 1 and groks > 0 and others == 0 and layout.had_other then
     close_grok_tabs()
     return

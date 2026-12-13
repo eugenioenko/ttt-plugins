@@ -39,15 +39,15 @@ After the plugin is listed in the community registry, you can also install it fr
 | Command | Key | What it does |
 |---|---|---|
 | Grok: Open Chat | `Ctrl+K G` | Open the chat on the right, or focus the Grok tab you used most recently |
-| Grok: New Grok tab | `Ctrl+Shift+G` | Open another Grok tab with its own session |
-| Grok: Close Chat | | Close the Grok tab you last viewed |
+| Grok: New Grok tab | `Ctrl+K N` | Open another Grok tab with its own session |
+| Grok: Close Chat | | Close the Grok tab you last focused |
 | Grok: Sign in | | Open `grok login` in a ttt terminal tab |
 | Grok: Check Sign-in | | Run the sign-in check again |
-| Grok: Ask About Selection | | Ask for a question. Any selection is sent as context |
-| Grok: Explain Current File | | Ask for a short explanation of the active file |
-| Grok: Cancel | | Cancel the running request in the Grok tab you last viewed |
+| Grok: Ask About Selection | | Ask for a question. The selection at that moment is sent as context |
+| Grok: Explain Current File | | Ask for a short explanation of the file that is active when you run it |
+| Grok: Cancel | | Cancel the running request in the Grok tab you last focused |
 
-`Ctrl+G` is ttt's Go to Line, so a new Grok tab uses `Ctrl+Shift+G`. Plugins cannot add menu-bar items. **✦ Grok** on the right of the status bar opens a new Grok tab, the same action as **Grok: New Grok tab**.
+`Ctrl+G` is ttt's Go to Line, and Ctrl+Shift chords do not arrive in every terminal, so a new Grok tab uses `Ctrl+K N`. Plugins cannot add menu-bar items. **✦ Grok** on the right of the status bar opens a new Grok tab, the same action as **Grok: New Grok tab**.
 
 **Sign in**, **Check sign-in**, **New session**, and **Cancel** sit on one row under the input.
 
@@ -59,19 +59,19 @@ Each Grok tab is its own CLI session. The first prompt in a tab starts a session
 grok --no-auto-update -p "<prompt>" --output-format json [-r <sessionId>]
 ```
 
-The account's default model is used. Each prompt is prefixed with the active file path, and with the selected text when there is a selection. **Explain Current File** refers to the file as `@<path>` and lets the agent read it. The reply's `text` field is rendered as Markdown. A request times out after 10 minutes.
+The account's default model is used. Each prompt is prefixed with the file path, and with the selected text when there is a selection, captured when you submit (a file you open while sign-in is still being checked is not the one that gets sent). **Explain Current File** refers to that file as `@<path>` and lets the agent read it. The reply's `text` field is rendered as Markdown. A request times out after 10 minutes. While one request is running, or while sign-in is still being checked, Enter leaves a new draft in the input.
 
 The panel shows the sign-in state. The plugin checks by running `grok models` when it loads, before every prompt, and every 3 seconds while a sign-in tab is open. That command also fetches the model list, so each check makes a network request. It reads the CLI's report (`You are logged in with …`, `You are using XAI_API_KEY.`, a per-model or deployment key, or `You are not authenticated.`). It does not read `~/.grok/auth.json`.
 
-When you are signed out, the panel offers **Sign in with grok.com**, and sending a prompt asks whether to sign in now. After sign-in, a prompt that was waiting is sent. When `grok` cannot be started, the panel shows the install command.
+When you are signed out, the panel offers **Sign in with grok.com**, and sending a prompt asks whether to sign in now. After sign-in, a prompt that was waiting is sent. **Grok: Check Sign-in** and **Check again** send it too if you signed in outside ttt. When `grok` cannot be started, the panel shows the install command.
 
 ### Right-hand split
 
 Sidebar panels open on the left, beside the project tree. A plugin drawer on the right is a modal overlay, and clicking the file tree closes it. The chat is an editor tab in a new split on the right (`editor.split`), so the tree stays visible and you can edit while the chat is open.
 
-The first tab is titled **Grok**. Further tabs are **Grok 2**, **Grok 3**, and so on. A new tab takes the lowest number no open Grok tab is using, so after every Grok tab is closed the next one is **Grok** again. **Grok: Close Chat** closes the tab you last viewed. When the last Grok tab in a split closes, ttt closes that split.
+The first tab is titled **Grok**. Further tabs are **Grok 2**, **Grok 3**, and so on. A new tab takes the lowest number no open Grok tab is using, so after every Grok tab is closed the next one is **Grok** again. **Grok: Close Chat** closes the Grok tab you last focused. When the last Grok tab in a split closes, ttt closes that split.
 
-A new split starts with an empty `untitled` tab. The plugin opens the chat in the current group, splits, and moves the chat tab into the new split, which replaces that placeholder. The right split then shows only Grok tabs. If a dialog is open, or the editor is already at its split limit, the split is skipped and the chat stays in the current group. If the editor is already split, opening the chat adds one more split to the right of the active group.
+A new split starts with an empty `untitled` tab. The plugin opens the chat in the current group, splits, and moves the chat tab into the new split once that split has a rectangle, which replaces the placeholder. The right split then shows only Grok tabs. If a dialog is open, or the editor is already at its split limit, the split is not created and the chat stays in the current group. If the editor is already split, opening the chat adds one more split to the right of the active group.
 
 ### Keeping files out of the Grok group
 
@@ -97,7 +97,7 @@ The message list fills the top of the chat. The input and the buttons stay at th
 |---|---|
 | `panel.editor` | Show the chat as an editor tab |
 | `commands` | Register the commands, the command-line prompt, and the **✦ Grok** status item |
-| `keybindings` | `Ctrl+K G` and `Ctrl+Shift+G` |
+| `keybindings` | `Ctrl+K G` and `Ctrl+K N` |
 | `events.editor` | Receive `tab.change`, which starts the layout check. The event is sent for every kind of tab |
 | `editor.read` | Send the active file path and the selection as context. ttt also requires this permission for `ttt.debug()` |
 | `terminal.read` | See whether the sign-in tab is still open, so polling can stop. ttt also requires this permission for `ttt.debug()` |
