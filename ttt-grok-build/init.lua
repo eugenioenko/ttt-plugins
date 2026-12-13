@@ -256,7 +256,8 @@ end
 send_now = function(s, prompt, context)
   if not session_current(s) or s.running then return end
   add(s, "user", prompt)
-  s.input = ""
+  -- Leave s.input alone. The input handler clears the draft it accepted.
+  -- A draft typed while this prompt waited for sign-in must stay.
   s.running = true
   s.status = "Grok is thinking..."
   redraw(s)
@@ -330,10 +331,10 @@ end
 
 -- Public entry: reserve the tab, snapshot the editor, then check sign-in.
 -- Returns true when the prompt was accepted (the input may be cleared).
-local function send(s, prompt, include_buffer)
+local function send(s, prompt, include_buffer, context)
   prompt = (prompt or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if prompt == "" or s.running or s.preflight or not session_current(s) then return false end
-  local context = capture_context(include_buffer)
+  if not context then context = capture_context(include_buffer) end
   s.preflight_seq = (s.preflight_seq or 0) + 1
   local token = s.preflight_seq
   s.preflight = token
@@ -665,15 +666,18 @@ ttt.register({
         check_auth(function(auth) ttt.notify("Grok Build sign-in: " .. auth) end)
       end },
     { id = "grokBuild.askSelection", title = "Grok: Ask About Selection", handler = function()
+        -- Read the file and selection before the chat tab becomes active.
+        local context = capture_context(false)
         local s = open_chat(true)
         ttt.command_line.show({
           prefix = "Grok: ",
-          on_submit = function(text) send(s, text, false) end,
+          on_submit = function(text) send(s, text, false, context) end,
         })
       end },
     { id = "grokBuild.explainFile", title = "Grok: Explain Current File", handler = function()
+        local context = capture_context(true)
         local s = open_chat(true)
-        send(s, "Explain this file briefly.", true)
+        send(s, "Explain this file briefly.", true, context)
       end },
     { id = "grokBuild.cancel", title = "Grok: Cancel", handler = function()
         cancel(command_session())
@@ -1056,7 +1060,13 @@ check_layout = function()
   regroup(info)
 end
 
-events.on("tab.change", function()
-  -- Deferred: tabs must not be moved from inside the event.
+events.on("tab.change", function(path)
+  -- Record a focused Grok tab immediately. A later switch can land before the
+  -- deferred layout check, and that check must not be the only record of it.
+  -- Tabs are still moved only from schedule_check, outside this callback.
+  if is_grok_key(path) then
+    local s = sessions[path:sub(#GROK_KEY_PREFIX + 1)]
+    if session_current(s) then mark_recent(s) end
+  end
   schedule_check(50)
 end)

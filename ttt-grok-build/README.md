@@ -59,7 +59,7 @@ Each Grok tab is its own CLI session. The first prompt in a tab starts a session
 grok --no-auto-update -p "<prompt>" --output-format json [-r <sessionId>]
 ```
 
-The account's default model is used. Each prompt is prefixed with the file path, and with the selected text when there is a selection, captured when you submit (a file you open while sign-in is still being checked is not the one that gets sent). **Explain Current File** refers to that file as `@<path>` and lets the agent read it. The reply's `text` field is rendered as Markdown. A request times out after 10 minutes. While one request is running, or while sign-in is still being checked, Enter leaves a new draft in the input.
+The account's default model is used. Each prompt is prefixed with the file path, and with the selected text when there is a selection. From the chat input, that context is captured when you submit, so a file you open while sign-in is still being checked is not the one that gets sent. **Explain Current File** and **Ask About Selection** capture the file and selection before the chat tab is focused, then refer to that file as `@<path>` when explaining it. The reply's `text` field is rendered as Markdown. A request times out after 10 minutes. While one request is running, or while sign-in is still being checked, Enter leaves a new draft in the input, and that draft stays when the earlier prompt starts.
 
 The panel shows the sign-in state. The plugin checks by running `grok models` when it loads, before every prompt, and every 3 seconds while a sign-in tab is open. That command also fetches the model list, so each check makes a network request. It reads the CLI's report (`You are logged in with …`, `You are using XAI_API_KEY.`, a per-model or deployment key, or `You are not authenticated.`). It does not read `~/.grok/auth.json`.
 
@@ -75,7 +75,7 @@ A new split starts with an empty `untitled` tab. The plugin opens the chat in th
 
 ### Keeping files out of the Grok group
 
-While a Grok tab is open, every `tab.change` (any kind of tab) schedules one layout check about 50 ms later. The check calls `ttt.debug()` and reads the editor groups from that JSON. `screen.read` is used only for this layout read. The plugin never takes screenshots and never calls `ttt.screenshot`.
+While a Grok tab is open, `tab.change` schedules one layout check about 50 ms later. ttt sends that event when the active tab's path changes. Closing a tab that is not active leaves the active tab unchanged, so it sends nothing. The check calls `ttt.debug()` and reads the editor groups from that JSON. `screen.read` is used only for this layout read. The plugin never takes screenshots and never calls `ttt.screenshot`.
 
 - One group holds Grok tabs and at least one other tab (for example you closed the last file, then opened a new one beside the chat). The plugin splits the editor, moves the Grok tabs to the new right-hand group, and focuses the tab that was active. If that tab was a Grok tab, focus stays there.
 - Two or more groups, the active group is the last one, it holds Grok tabs, and its active tab is not a Grok tab. New files open in the active group, so a file, `untitled` buffer, Settings tab, or terminal tab can land next to the chat. The plugin moves that tab to the first group. A file already open in the first group is switched to there. Only the tab you just activated is moved. It can flash in the Grok group for a frame.
@@ -85,7 +85,7 @@ If a dialog, quick open, or another overlay is open, the check tries again after
 
 ### Closing Grok when the last other tab closes
 
-Closing the last non-Grok tab (a code file, plain text, `untitled`, Settings, or a terminal tab, however you close it) makes ttt remove that group. The Grok tabs are then the only group. If non-Grok tabs had been open while a Grok tab was open, the plugin closes its own Grok tabs, and the editor returns to its normal empty state. The empty editor's `untitled` tab counts, so closing it closes Grok too.
+Closing the active non-Grok tab when it is the last one (a code file, plain text, `untitled`, Settings, or a terminal tab) makes ttt remove that group. The Grok tabs are then the only group. If non-Grok tabs had been open while a Grok tab was open, the plugin closes its own Grok tabs, and the editor returns to its normal empty state. The empty editor's `untitled` tab counts, so closing it while it is active closes Grok too. Closing a background tab does not change the active tab, so the chat stays open until a later change of the active tab.
 
 Opening Grok first, before any non-Grok tab has been seen, leaves the Grok tabs open. Resizing the window, toggling the sidebar, and idling send no `tab.change`, so they leave the chat open. After this auto-close, the next Grok tab is **Grok** again.
 
@@ -98,7 +98,7 @@ The message list fills the top of the chat. The input and the buttons stay at th
 | `panel.editor` | Show the chat as an editor tab |
 | `commands` | Register the commands, the command-line prompt, and the **✦ Grok** status item |
 | `keybindings` | `Ctrl+K G` and `Ctrl+K N` |
-| `events.editor` | Receive `tab.change`, which starts the layout check. The event is sent for every kind of tab |
+| `events.editor` | Receive `tab.change`, which starts the layout check. ttt sends it when the active tab's path changes |
 | `editor.read` | Send the active file path and the selection as context. ttt also requires this permission for `ttt.debug()` |
 | `terminal.read` | See whether the sign-in tab is still open, so polling can stop. ttt also requires this permission for `ttt.debug()` |
 | `screen.read` | Required for `ttt.debug()`. Used only to read the editor layout (groups and tabs) from that structured JSON. The plugin never takes screenshots and never reads screen text |
@@ -114,7 +114,7 @@ The message list fills the top of the chat. The input and the buttons stay at th
 - Under an overlay, or at the split limit, the chat opens in the current group.
 - Opening the chat while the editor is already split adds another split to the right of the active group.
 - A file opened into the Grok group can flash there for one frame before it is moved.
-- The layout check runs on `tab.change`. An action that leaves the same tab active sends no event, so nothing moves until the next tab change.
+- The layout check runs on `tab.change`, which ttt sends when the active tab's path changes. Closing a tab that is not active leaves the same tab active, so nothing moves until a later change.
 - **Grok: Sign in** opens its terminal in the active group. When that group is the Grok group, the sign-in tab is moved to the first group like any other terminal tab.
 - Headless `grok` can read and edit workspace files and run commands, and it cannot ask you for permission. This plugin leaves `--always-approve` and `--yolo` unset. What the CLI does when a tool needs approval without those flags is unverified. Treat the agent as able to change files, and use git so edits can be reviewed or reverted.
 - A prompt is cancelled after 10 minutes. The sign-in check waits up to 30 seconds. When that check cannot tell whether you are signed in, the prompt is still sent and `grok` reports the result.
