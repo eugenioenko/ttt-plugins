@@ -5,7 +5,7 @@
   "version": "0.6.4",
   "author": "pavelaron",
   "entry": "init.lua",
-  "api": 1,
+  "api": 2,
   "permissions": {
     "panel.editor": true,
     "commands": true,

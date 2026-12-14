@@ -65,6 +65,15 @@ local active_id = nil   -- Grok tab the user activated last (Close Chat / Cancel
 local tick = 0
 local active_tick = 0
 
+-- Tab keys of every editor group, read from ttt.debug(); empty when unavailable.
+local function open_groups()
+  local state = read_layout and read_layout()
+  local out = {}
+  if not state then return out end
+  for _, g in ipairs(state.groups) do out[#out + 1] = g.tabs end
+  return out
+end
+
 local function redraw_all()
   for _, s in pairs(sessions) do
     if s.open and s.panel then s.panel:redraw() end
@@ -88,15 +97,88 @@ local function session_current(s)
   return s and s.open and sessions[s.id] == s
 end
 
+-- Editor tabs that are not a document: plugin tabs ("plugin:<plugin>:<id>",
+-- which is also what editor.file_path() returns while a Grok chat tab is
+-- active), editor terminals ("terminal:<id>"), Settings and the welcome tab.
+local NON_FILE_TABS = { settings = true, welcome = true }
+
+local function is_non_file_tab(path)
+  return path == ""
+    or NON_FILE_TABS[path] == true
+    or path:sub(1, 7) == "plugin:"
+    or path:sub(1, 9) == "terminal:"
+end
+
+-- The file tab the user was on most recently, with its selection as last seen
+-- while that tab was active. Submitting from the chat input happens while the
+-- chat tab is active, so editor.file_path() then returns the chat tab's key;
+-- ordinary prompts use this remembered file instead of the chat tab.
+local last_file = { path = "", selection = "" }
+local active_is_file = false
+
+local function current_selection()
+  if editor.selection_text then return editor.selection_text() or "" end
+  return ""
+end
+
+local function note_active_tab(path)
+  -- At load there is no event path; read the active tab.
+  if path == nil then
+    path = editor.file_path and editor.file_path() or ""
+  end
+  if is_non_file_tab(path) then
+    active_is_file = false
+    return
+  end
+  -- While the chat opens, editor.split briefly activates the new split's
+  -- empty "untitled" placeholder before the chat tab replaces it. That is
+  -- not a file the user went to.
+  if layout.busy and (path == "untitled" or path:match("^untitled%-%d+$")) then return end
+  active_is_file = true
+  last_file = { path = path, selection = current_selection() }
+end
+
+-- Called on cursor.change: moving the cursor or extending a selection in the
+-- active file updates the remembered selection.
+local function note_cursor()
+  if not active_is_file then return end
+  local path = editor.file_path and editor.file_path() or ""
+  if is_non_file_tab(path) then return end
+  last_file = { path = path, selection = current_selection() }
+end
+
+-- The remembered file, unless it was closed in the background meanwhile.
+-- Then another open file tab is used, if there is one.
+local function remembered_file()
+  if last_file.path == "" then return last_file end
+  local groups = open_groups()
+  if #groups == 0 then return last_file end
+  local other
+  for _, tabs in ipairs(groups) do
+    for _, key in ipairs(tabs) do
+      if key == last_file.path then return last_file end
+      if not other and not is_non_file_tab(key) then other = key end
+    end
+  end
+  return { path = other or "", selection = "" }
+end
+
 -- Snapshot taken when the user submits, so a file switch during the sign-in
--- check does not change the path or selection that gets sent.
+-- check does not change the path or selection that gets sent. While a chat or
+-- other non-file tab is active, the most recently active file and its
+-- selection are used, so a chat tab key is never sent as the active file.
 local function capture_context(include_buffer)
   local path = ""
   if editor.file_path then path = editor.file_path() or "" end
   local selection = ""
-  if not include_buffer and editor.selection_text then
-    selection = editor.selection_text() or ""
+  if is_non_file_tab(path) then
+    local remembered = remembered_file()
+    path = remembered.path
+    selection = remembered.selection
+  elseif not include_buffer then
+    selection = current_selection()
   end
+  if include_buffer then selection = "" end
   return {
     path = path,
     selection = selection,
@@ -1058,7 +1140,10 @@ check_layout = function()
   regroup(info)
 end
 
+-- Remember the file tab the user is on, for prompts typed into the chat.
+note_active_tab()
 events.on("tab.change", function(path)
+  note_active_tab(path)
   -- Record a focused Grok tab immediately. A later switch can land before the
   -- deferred layout check, and that check must not be the only record of it.
   -- Tabs are still moved only from schedule_check, outside this callback.
@@ -1068,3 +1153,8 @@ events.on("tab.change", function(path)
   end
   schedule_check(50)
 end)
+
+events.on("cursor.change", function()
+  note_cursor()
+end)
+
