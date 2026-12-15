@@ -1,0 +1,23 @@
+{
+  "name": "ttt-grok-build",
+  "displayName": "Grok Build",
+  "description": "Chat with the Grok Build coding agent (grok CLI) in a right-hand editor split, signed in with your own grok.com account.",
+  "version": "0.6.4",
+  "author": "pavelaron",
+  "entry": "init.lua",
+  "api": 2,
+  "permissions": {
+    "panel.editor": true,
+    "commands": true,
+    "keybindings": true,
+    "editor.read": true,
+    "system.exec": [
+      "grok"
+    ],
+    "system.env": true,
+    "terminal.control": true,
+    "terminal.read": true,
+    "screen.read": true,
+    "events.editor": true
+  }
+}

@@ -24,6 +24,7 @@ Community plugins for the [ttt terminal text editor](https://github.com/eugenioe
 | [pr-review](pr-review/) | Browse GitHub pull requests, read comments, and submit reviews or approvals |
 | [terminal-theme](terminal-theme/) | Generate a TTT theme snapshot from the running terminal's palette | [@danielmrdev](https://github.com/danielmrdev) |
 | [todo-scanner](todo-scanner/) | Scan workspace for TODO/FIXME/HACK/NOTE comments | |
+| [ttt-grok-build](ttt-grok-build/) | Chat with the Grok Build coding agent in a right-hand editor split | [@pavelaron](https://github.com/pavelaron) |
 | [ttt-tmux](ttt-tmux/) | Open, rename, detach and kill tmux sessions from the sidebar | |
 
 ## Formatters
