@@ -1,0 +1,16 @@
+{
+  "name": "dap-bash",
+  "displayName": "Bash Debugger",
+  "description": "Configure Bash Debug and bashdb for Bash script debugging",
+  "version": "0.1.0",
+  "author": "eugenioenko",
+  "entry": "plugin.lua",
+  "api": 1,
+  "permissions": {
+    "settings": true,
+    "settings_keys": [
+      "debug.adapters.bashdb"
+    ],
+    "system.env": true
+  }
+}
