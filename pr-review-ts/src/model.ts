@@ -1,4 +1,4 @@
-import type { Panel, Style } from "../sdk/widgets";
+import type { Panel, Style } from "ttt-plugins-ts/widgets";
 
 export interface PullItem { number: number; title: string; state?: string; isDraft?: boolean }
 export interface PullResponse {

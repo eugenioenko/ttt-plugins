@@ -4,14 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node sdk/build.mjs",
-    "dev": "node sdk/build.mjs --watch",
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
     "check": "tsc --noEmit",
     "test": "npm run check && npm run build && python3 tests/run.py"
   },
   "devDependencies": {
-    "@typescript-to-lua/language-extensions": "1.19.0",
-    "lua-types": "2.15.0",
+    "ttt-plugins-ts": "0.1.1",
     "typescript": "6.0.2",
     "typescript-to-lua": "1.37.5"
   },

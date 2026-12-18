@@ -7,7 +7,7 @@ import { openPull, loadPulls, markMerged } from "../src/pulls";
 import { createCI, refreshCI } from "../src/ci";
 import { openReview, openMerge } from "../src/review";
 import { openComments } from "../src/comments";
-import type { Panel, Button, Input, Checkbox, Container, Callback } from "../sdk/widgets";
+import type { Panel, Button, Input, Checkbox, Container, Callback } from "ttt-plugins-ts/widgets";
 
 function check(ok: boolean, message: string) { if (!ok) error(message); }
 function run() {

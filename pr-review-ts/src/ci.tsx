@@ -1,6 +1,6 @@
 import * as ttt from "ttt";
-import { h, Fragment, view } from "../sdk/jsx";
-import type { Style } from "../sdk/widgets";
+import { h, Fragment, view } from "ttt-plugins-ts/jsx";
+import type { Style } from "ttt-plugins-ts/widgets";
 import type { CI, JobStatus } from "./model";
 import { state } from "./model";
 import { gh, decode, lines } from "./github";

@@ -17,7 +17,7 @@ function build() {
       throw new Error("Expected a kebab-case plugin name, entry init.lua, and api 1");
     }
     const files = [];
-    const result = tstl.transpileProject("tsconfig.json", undefined, (path, text) => files.push({ path, text }));
+    const result = tstl.transpileProject(resolve("tsconfig.json"), undefined, (path, text) => files.push({ path, text }));
     if (result.diagnostics.length > 0) {
       console.error(ts.formatDiagnosticsWithColorAndContext(result.diagnostics, {
         getCanonicalFileName: path => path, getCurrentDirectory: () => process.cwd(), getNewLine: () => "\n",

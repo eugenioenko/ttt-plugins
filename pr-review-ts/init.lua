@@ -23,31 +23,6 @@ local function require(file, ...)
 end
 ____modules = {
 ["lualib_bundle"] = function(...) 
-local function __TS__ArraySort(self, compareFn)
-    if compareFn ~= nil then
-        table.sort(
-            self,
-            function(a, b) return compareFn(nil, a, b) < 0 end
-        )
-    else
-        table.sort(self)
-    end
-    return self
-end
-
-local function __TS__ObjectAssign(target, ...)
-    local sources = {...}
-    for i = 1, #sources do
-        local source = sources[i]
-        if type(source) == "table" then
-            for key in pairs(source) do
-                target[key] = source[key]
-            end
-        end
-    end
-    return target
-end
-
 local function __TS__StringPosition(position, length)
     if position ~= position then
         return 0
@@ -81,6 +56,31 @@ local function __TS__StringSlice(self, start, ____end)
         ____end = ____end - 1
     end
     return string.sub(self, start, ____end)
+end
+
+local function __TS__ObjectAssign(target, ...)
+    local sources = {...}
+    for i = 1, #sources do
+        local source = sources[i]
+        if type(source) == "table" then
+            for key in pairs(source) do
+                target[key] = source[key]
+            end
+        end
+    end
+    return target
+end
+
+local function __TS__ArraySort(self, compareFn)
+    if compareFn ~= nil then
+        table.sort(
+            self,
+            function(a, b) return compareFn(nil, a, b) < 0 end
+        )
+    else
+        table.sort(self)
+    end
+    return self
 end
 
 local function __TS__StringIncludes(self, searchString, position)
@@ -569,10 +569,10 @@ local function __TS__ArrayFind(self, predicate, thisArg)
 end
 
 return {
-  __TS__ArraySort = __TS__ArraySort,
-  __TS__ObjectAssign = __TS__ObjectAssign,
   __TS__StringStartsWith = __TS__StringStartsWith,
   __TS__StringSlice = __TS__StringSlice,
+  __TS__ObjectAssign = __TS__ObjectAssign,
+  __TS__ArraySort = __TS__ArraySort,
   __TS__Delete = __TS__Delete,
   __TS__ArrayMap = __TS__ArrayMap,
   __TS__ObjectValues = __TS__ObjectValues,
@@ -591,105 +591,6 @@ return {
   __TS__Number = __TS__Number,
   __TS__ArrayFind = __TS__ArrayFind
 }
- end,
-["sdk.widgets"] = function(...) 
---[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-return ____exports
- end,
-["sdk.jsx"] = function(...) 
-local ____lualib = require("lualib_bundle")
-local __TS__ArraySort = ____lualib.__TS__ArraySort
-local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign
-local ____exports = {}
-function ____exports.h(____type, props, ...)
-    local compact = {}
-    local count = select("#", ...)
-    if count == 0 then
-        local child = props and props.children
-        if child ~= nil and child ~= nil then
-            compact[#compact + 1] = child
-        end
-    end
-    do
-        local i = 1
-        while i <= count do
-            local child = select(i, ...)
-            if child ~= nil and child ~= nil and child ~= false and child ~= true then
-                compact[#compact + 1] = child
-            end
-            i = i + 1
-        end
-    end
-    return {type = ____type, props = props or ({}), children = compact}
-end
-function ____exports.Fragment(props)
-    return props.children
-end
-local function widget(panel, name, props)
-    panel[name](panel, props)
-end
-function ____exports.render(panel, child)
-    if child == nil or child == nil or type(child) == "boolean" then
-        return
-    end
-    if type(child) == "string" or type(child) == "number" then
-        panel:label({text = tostring(child)})
-    else
-        local element = child
-        if element.type == nil then
-            local entries = {}
-            for index, item in pairs(child) do
-                if type(index) == "number" then
-                    entries[#entries + 1] = {index = index, child = item}
-                end
-            end
-            __TS__ArraySort(
-                entries,
-                function(____, a, b) return a.index - b.index end
-            )
-            for ____, entry in ipairs(entries) do
-                ____exports.render(panel, entry.child)
-            end
-            return
-        end
-        if type(element.type) == "function" then
-            ____exports.render(
-                panel,
-                element.type(__TS__ObjectAssign({}, element.props, {children = element.children}))
-            )
-            return
-        end
-        local name = element.type
-        if name == "vstack" or name == "hstack" or name == "box" or name == "scrollview" then
-            widget(
-                panel,
-                name,
-                __TS__ObjectAssign(
-                    {},
-                    element.props,
-                    {render = function(p)
-                        for ____, item in ipairs(element.children) do
-                            ____exports.render(p, item)
-                        end
-                    end}
-                )
-            )
-        else
-            if #element.children > 0 then
-                error(name .. " does not accept children; use its text or label property")
-            end
-            widget(panel, name, element.props)
-        end
-    end
-end
-function ____exports.view(component)
-    return function(panel) return ____exports.render(
-        panel,
-        component(panel)
-    ) end
-end
-return ____exports
  end,
 ["src.model"] = function(...) 
 --[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
@@ -798,7 +699,7 @@ local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__ObjectValues = ____lualib.__TS__ObjectValues
 local ____exports = {}
 local ttt = require("ttt")
-local ____jsx = require("sdk.jsx")
+local ____jsx = require("lua_modules.ttt-plugins-ts.jsx")
 local h = ____jsx.h
 local Fragment = ____jsx.Fragment
 local view = ____jsx.view
@@ -1046,6 +947,100 @@ function ____exports.pollCI()
 end
 return ____exports
  end,
+["lua_modules.ttt-plugins-ts.jsx"] = function(...) 
+local ____lualib = require("lualib_bundle")
+local __TS__ArraySort = ____lualib.__TS__ArraySort
+local __TS__ObjectAssign = ____lualib.__TS__ObjectAssign
+local ____exports = {}
+function ____exports.h(____type, props, ...)
+    local compact = {}
+    local count = select("#", ...)
+    if count == 0 then
+        local child = props and props.children
+        if child ~= nil and child ~= nil then
+            compact[#compact + 1] = child
+        end
+    end
+    do
+        local i = 1
+        while i <= count do
+            local child = select(i, ...)
+            if child ~= nil and child ~= nil and child ~= false and child ~= true then
+                compact[#compact + 1] = child
+            end
+            i = i + 1
+        end
+    end
+    return {type = ____type, props = props or ({}), children = compact}
+end
+function ____exports.Fragment(props)
+    return props.children
+end
+local function widget(panel, name, props)
+    panel[name](panel, props)
+end
+function ____exports.render(panel, child)
+    if child == nil or child == nil or type(child) == "boolean" then
+        return
+    end
+    if type(child) == "string" or type(child) == "number" then
+        panel:label({text = tostring(child)})
+    else
+        local element = child
+        if element.type == nil then
+            local entries = {}
+            for index, item in pairs(child) do
+                if type(index) == "number" then
+                    entries[#entries + 1] = {index = index, child = item}
+                end
+            end
+            __TS__ArraySort(
+                entries,
+                function(____, a, b) return a.index - b.index end
+            )
+            for ____, entry in ipairs(entries) do
+                ____exports.render(panel, entry.child)
+            end
+            return
+        end
+        if type(element.type) == "function" then
+            ____exports.render(
+                panel,
+                element.type(__TS__ObjectAssign({}, element.props, {children = element.children}))
+            )
+            return
+        end
+        local name = element.type
+        if name == "vstack" or name == "hstack" or name == "box" or name == "scrollview" then
+            widget(
+                panel,
+                name,
+                __TS__ObjectAssign(
+                    {},
+                    element.props,
+                    {render = function(p)
+                        for ____, item in ipairs(element.children) do
+                            ____exports.render(p, item)
+                        end
+                    end}
+                )
+            )
+        else
+            if #element.children > 0 then
+                error(name .. " does not accept children; use its text or label property")
+            end
+            widget(panel, name, element.props)
+        end
+    end
+end
+function ____exports.view(component)
+    return function(panel) return ____exports.render(
+        panel,
+        component(panel)
+    ) end
+end
+return ____exports
+ end,
 ["src.comments"] = function(...) 
 local ____lualib = require("lualib_bundle")
 local __TS__ArrayMap = ____lualib.__TS__ArrayMap
@@ -1055,7 +1050,7 @@ local __TS__StringSplit = ____lualib.__TS__StringSplit
 local ____exports = {}
 local ttt = require("ttt")
 local textWidth = require("ttt.text")
-local ____jsx = require("sdk.jsx")
+local ____jsx = require("lua_modules.ttt-plugins-ts.jsx")
 local h = ____jsx.h
 local Fragment = ____jsx.Fragment
 local view = ____jsx.view
@@ -1833,7 +1828,7 @@ local __TS__ArrayMap = ____lualib.__TS__ArrayMap
 local __TS__Delete = ____lualib.__TS__Delete
 local ____exports = {}
 local ttt = require("ttt")
-local ____jsx = require("sdk.jsx")
+local ____jsx = require("lua_modules.ttt-plugins-ts.jsx")
 local h = ____jsx.h
 local Fragment = ____jsx.Fragment
 local view = ____jsx.view
@@ -2025,7 +2020,7 @@ local ____exports = {}
 local reviewError, finish, mergePull, submitReview, draftForCurrent, closed, startNewReview
 local ttt = require("ttt")
 local json = require("ttt.json")
-local ____jsx = require("sdk.jsx")
+local ____jsx = require("lua_modules.ttt-plugins-ts.jsx")
 local h = ____jsx.h
 local Fragment = ____jsx.Fragment
 local view = ____jsx.view
@@ -2443,7 +2438,7 @@ local __TS__ArrayFind = ____lualib.__TS__ArrayFind
 local ____exports = {}
 local ttt = require("ttt")
 local textWidth = require("ttt.text")
-local ____jsx = require("sdk.jsx")
+local ____jsx = require("lua_modules.ttt-plugins-ts.jsx")
 local h = ____jsx.h
 local Fragment = ____jsx.Fragment
 local view = ____jsx.view

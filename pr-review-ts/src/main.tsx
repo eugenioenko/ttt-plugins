@@ -1,7 +1,7 @@
 import * as ttt from "ttt";
 import * as textWidth from "ttt.text";
-import { h, Fragment, view } from "../sdk/jsx";
-import type { Panel } from "../sdk/widgets";
+import { h, Fragment, view } from "ttt-plugins-ts/jsx";
+import type { Panel } from "ttt-plugins-ts/widgets";
 import { state, redraw } from "./model";
 import { repository } from "./github";
 import { loadPulls, openPull, refreshPull, saveRepository, switchPullState } from "./pulls";

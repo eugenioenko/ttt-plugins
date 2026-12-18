@@ -1,6 +1,6 @@
 import * as ttt from "ttt";
 import * as textWidth from "ttt.text";
-import { h, Fragment, view } from "../sdk/jsx";
+import { h, Fragment, view } from "ttt-plugins-ts/jsx";
 import { state } from "./model";
 import { gh, decode, lines, replace, trim, trimEnd } from "./github";
 
