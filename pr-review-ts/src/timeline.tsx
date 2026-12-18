@@ -1,5 +1,5 @@
 import * as ttt from "ttt";
-import { h, Fragment, view } from "../sdk/jsx";
+import { h, Fragment, view } from "ttt-plugins-ts/jsx";
 import { state } from "./model";
 import { gh, decode, lines, replace } from "./github";
 

@@ -85,10 +85,9 @@ After a successful rebuild, run **Plugins: Reload** in ttt and choose **PR Revie
 Watch mode does not reload the VM automatically. Failed builds leave the previous
 bundle intact. Edit `src/*.ts` and `src/*.tsx`, not `init.lua`.
 
-The source uses the experimental [TypeScript/JSX template](https://github.com/eugenioenko/ttt-plugin-ts-template).
-`sdk/` is a vendored source snapshot; see `sdk/UPSTREAM.md` for provenance. The
-adapter maps JSX to native ttt widgets and compiles to Lua 5.1. It has no React or
-JavaScript runtime dependency. The host API and permissions are unchanged.
+The [ttt-plugins-ts SDK](https://github.com/eugenioenko/ttt-plugins-ts) provides
+the plugin API types, JSX renderer, and TypeScriptToLua settings. The build bundles
+the renderer into `init.lua`, so users only need ttt and the GitHub CLI to run the plugin.
 
 | Source | Responsibility |
 | --- | --- |

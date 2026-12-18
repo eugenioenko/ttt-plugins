@@ -1,6 +1,6 @@
 import * as ttt from "ttt";
 import * as json from "ttt.json";
-import { h, Fragment, view } from "../sdk/jsx";
+import { h, Fragment, view } from "ttt-plugins-ts/jsx";
 import { state, redraw } from "./model";
 import type { Draft, PullResponse } from "./model";
 import { gh, decode, trim } from "./github";
