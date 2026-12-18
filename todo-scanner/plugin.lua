@@ -187,18 +187,20 @@ local function scan_folders(panel, roots)
 			results = {}
 			total_count = 0
 			ttt.log("warn", "ripgrep (rg) is not installed. Install it to use TODO scanning.")
-		elseif result.exit_code == 0 then
-			results, total_count = parse_results(result.stdout, roots)
-			ttt.log("Found " .. tostring(total_count) .. " TODOs in " .. tostring(#results) .. " files")
 		elseif result.exit_code == 1 then
 			-- rg returns 1 when no matches found
 			results = {}
 			total_count = 0
 			ttt.log("No TODOs found in workspace")
 		else
-			results = {}
-			total_count = 0
-			ttt.log("warn", "Scan failed: " .. result.stderr)
+			-- rg can return matches alongside an error reading another folder.
+			results, total_count = parse_results(result.stdout, roots)
+			if result.exit_code ~= 0 then
+				scan_error = "Scan incomplete. See Output for details."
+				ttt.log("warn", "Scan incomplete: " .. result.stderr)
+			else
+				ttt.log("Found " .. tostring(total_count) .. " TODOs in " .. tostring(#results) .. " files")
+			end
 		end
 
 		if panel then
@@ -267,8 +269,10 @@ ttt.register({
 			end
 
 			if scan_error then
-				panel:label({ text = scan_error, style = "muted", padding_left = 1 })
-				return
+				panel:label({ text = scan_error, style = "warning", padding_left = 1 })
+				if total_count == 0 then
+					return
+				end
 			end
 
 			-- Handle rg not installed

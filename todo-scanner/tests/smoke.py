@@ -25,7 +25,7 @@ def scan(binary, parent, folders, marker, actions=""):
 
 def main(binary):
     with tempfile.TemporaryDirectory() as tmp:
-        parent = Path(tmp)
+        parent = Path(tmp).resolve()
         selected = parent / "chosen dir"
         source = selected / "src" / "main.go"
         source.parent.mkdir(parents=True)
@@ -45,6 +45,19 @@ def main(binary):
         folders = [selected.name, selected / "src", "sibling"]
         screen, _ = scan(binary, parent, folders, "sibling-only")
         assert screen.count("inside-selected") == 1 and "parent-only" not in screen, screen
+
+        workspace = parent / "partial.ttt"
+        workspace.write_text(json.dumps({"folders": [{"path": selected.name}, {"path": "missing"}]}))
+        screen, state = scan(binary, parent, ["--workspace", workspace], "Scan incomplete",
+                             'key r; wait-for "inside-selected"; screenshot refreshed.txt; ')
+        for panel in (screen, (parent / "refreshed.txt").read_text()):
+            assert "Scan incomplete" in panel and "inside-selected" in panel, panel
+            assert "No TODOs found" not in panel, panel
+        assert sum("Scan incomplete" in line and "missing" in line for line in state["output"]) == 2
+
+        source.unlink()
+        screen, _ = scan(binary, parent, ["--workspace", workspace], "Scan incomplete")
+        assert "No TODOs found" not in screen, screen
 
         scan(binary, parent, ["empty"], "No TODOs found")
         scan(binary, parent, ["--welcome"], "No workspace folders open")
