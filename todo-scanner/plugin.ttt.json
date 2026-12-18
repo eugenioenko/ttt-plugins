@@ -2,13 +2,14 @@
   "name": "todo-scanner",
   "displayName": "TODO Scanner",
   "description": "Scans workspace for TODO, FIXME, HACK, and NOTE comments",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "eugenioenko",
   "entry": "plugin.lua",
   "api": 1,
   "permissions": {
     "panel.bottom": true,
     "commands": true,
+    "editor.read": true,
     "system.exec": ["rg"]
   }
 }
