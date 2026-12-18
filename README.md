@@ -152,6 +152,10 @@ Each plugin lives in its own subdirectory with a `plugin.ttt.json` manifest.
 
 ## Creating a Plugin
 
+You can write plugins in Lua or TypeScript. The [ttt-plugins-ts SDK](https://github.com/eugenioenko/ttt-plugins-ts) provides types for part of the plugin API and optional JSX for native widgets. TypeScript compiles to Lua, so users can run the plugin without Node.js.
+
+Start with the [counter sidebar](https://github.com/eugenioenko/ttt-plugins-ts/tree/main/example) or explore [PR Review TS](pr-review-ts/) to see how a larger plugin handles commands, dialogs, and review threads.
+
 If you publish a plugin in this repository, you're welcome to credit yourself and your collaborators in the plugin's README. You can also add linked GitHub handles in the **Contributed by** column where the listing has one. Attribution is optional.
 
 See the [Plugin Authoring Guide](https://github.com/eugenioenko/ttt/blob/main/docs-web/src/content/docs/guides/plugin-authoring.md) for the full API reference and [Testing Plugins](https://github.com/eugenioenko/ttt/blob/main/docs-web/src/content/docs/guides/plugin-testing.md) for the headless test harness. Agents working in this repository should read [AGENT.md](AGENT.md).
