@@ -1,0 +1,40 @@
+  File   Edit   Selection   View   Options   Help
+╭────────────────────────────────────────────────╮          ╭─────────────────────────╮
+│ Explore  Find  Changes  PR Rev╭──────────────────────────────────────────────────────────────────────────╮                             ⋮
+│───────────────────────────────│ Review PR #7                                                             │───────────────────────────────╮
+│  ❯ ://github.com/example/repo/│                                                                          │                  Collapse all │
+│───────────────────────────────│ Fixture change                                                           │                               │
+│ #7 Fixture change             │ Submitted message preview                                                │                               │
+│                               │ ╭──────────────────────────────────────────────────────────────────────╮ │                               │
+│   0        0 0 0           │ │ long review text long review text long review text long review     █ │ │                               │
+│───────────────────────────────│ │ text long review text long review text long review text long       █ │ │                               │
+│ Pull request                  │ │ review text WRAPPED END                                            █ │ │───────────────────────────────│
+│───────────────────────────────│ │                                                                    █ │ │                               │
+│ #7 Fixture change             │ │ Paragraph 0                                                        █ │ │                         +1 −1 │
+│                               │ │                                                                    █ │ │                               │
+│                               │ ╰──────────────────────────────────────────────────────────────────────╯ │                               │
+│                               │  [x] Merge after approval (squash)                                       │                               │
+│                               │ Approved; merge failed: CI still running                                 │                               │
+│                               │                                                                          │                               │
+│                               │                                  Cancel     New review     Retry merge   │                               │
+│                               ╰──────────────────────────────────────────────────────────────────────────╯                               │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+│                                                │                                                                                         │
+╰────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────╯
+ Approved; merge failed: CI still running                                                                                             [OK]

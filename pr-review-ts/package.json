@@ -1,0 +1,21 @@
+{
+  "name": "ttt-pr-review-ts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node sdk/build.mjs",
+    "dev": "node sdk/build.mjs --watch",
+    "check": "tsc --noEmit",
+    "test": "npm run check && npm run build && python3 tests/run.py"
+  },
+  "devDependencies": {
+    "@typescript-to-lua/language-extensions": "1.19.0",
+    "lua-types": "2.15.0",
+    "typescript": "6.0.2",
+    "typescript-to-lua": "1.37.5"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

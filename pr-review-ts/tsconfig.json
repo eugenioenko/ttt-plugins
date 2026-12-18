@@ -1,0 +1,44 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext"
+    ],
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "ignoreDeprecations": "6.0",
+    "strict": true,
+    "types": [
+      "@typescript-to-lua/language-extensions",
+      "lua-types/5.1"
+    ],
+    "jsx": "react",
+    "jsxFactory": "h",
+    "jsxFragmentFactory": "Fragment",
+    "rootDir": ".",
+    "outDir": ".",
+    "noEmitOnError": true
+  },
+  "tstl": {
+    "luaTarget": "5.1",
+    "noImplicitSelf": true,
+    "luaBundle": "init.lua",
+    "luaBundleEntry": "src/main.tsx",
+    "noResolvePaths": [
+      "ttt",
+      "ttt.editor",
+      "ttt.storage",
+      "ttt.system",
+      "ttt.json",
+      "ttt.text"
+    ],
+    "luaLibImport": "require-minimal"
+  },
+  "include": [
+    "src",
+    "sdk"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
