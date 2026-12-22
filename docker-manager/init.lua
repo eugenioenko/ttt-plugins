@@ -1,6 +1,6 @@
 local ttt = require("ttt")
 local sys = require("ttt.system")
-local settings = require("ttt.settings")
+local storage = require("ttt.storage")
 
 -- State
 local containers = {}
@@ -8,19 +8,10 @@ local images = {}
 local volumes = {}
 local loading = true
 local initialized = false
-
--- Container runtime
-local RUNTIME_KEY = "docker.runtime"
-
-local function runtime()
-	if settings.get(RUNTIME_KEY) == "podman" then
-		return "podman"
-	end
-	return "docker"
-end
+local runtime = storage.get("runtime") == "podman" and "podman" or "docker"
 
 local function exec(args, callback)
-	sys.exec_async(runtime(), args, callback)
+	sys.exec_async(runtime, args, callback)
 end
 
 -- Parse runtime output
@@ -249,8 +240,13 @@ local function cmd_refresh()
 end
 
 local function cmd_switch_runtime()
-	local next_runtime = runtime() == "docker" and "podman" or "docker"
-	settings.set(RUNTIME_KEY, next_runtime)
+	local next_runtime = runtime == "docker" and "podman" or "docker"
+	local ok, err = pcall(storage.set, "runtime", next_runtime)
+	if not ok then
+		ttt.notify("Could not save the container runtime: " .. tostring(err), "error")
+		return
+	end
+	runtime = next_runtime
 	ttt.log("info", "container runtime: " .. next_runtime)
 	refresh_all(last_panel)
 	if last_panel then
@@ -259,7 +255,6 @@ local function cmd_switch_runtime()
 end
 
 local function render_runtime_footer(panel)
-	local active_runtime = runtime()
 	panel:divider()
 	panel:hstack({
 		height = 1,
@@ -268,13 +263,13 @@ local function render_runtime_footer(panel)
 		render = function(p)
 			p:label({ text = "Runtime", style = "muted" })
 			p:dropdown({
-				label = (active_runtime == "docker" and "Docker" or "Podman") .. " ▼",
+				label = (runtime == "docker" and "Docker" or "Podman") .. " ▼",
 				entries = {
-					{ label = "Docker", command = "docker", checked = active_runtime == "docker" },
-					{ label = "Podman", command = "podman", checked = active_runtime == "podman" },
+					{ label = "Docker", command = "docker", checked = runtime == "docker" },
+					{ label = "Podman", command = "podman", checked = runtime == "podman" },
 				},
 				on_menu = function(command)
-					if command ~= runtime() then
+					if command ~= runtime then
 						cmd_switch_runtime()
 					end
 				end,
@@ -493,7 +488,3 @@ ttt.register({
 		{ key = "ctrl+k r", command = "docker.refresh" },
 	},
 })
-
-ttt.on_uninstall(function()
-	settings.set(RUNTIME_KEY, nil)
-end)
