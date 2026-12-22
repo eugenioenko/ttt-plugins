@@ -50,6 +50,10 @@ fi
         run(f"wait-for podman-app; {SWITCH}; wait-for docker-app")
         assert json.loads(store.read_text())["runtime"] == "docker"
 
+        store.write_text("{")
+        run('wait-for "Could not read the saved runtime"; wait-for docker-app')
+        assert store.read_text() == "{"
+
         # Exceed the host's storage limit to force a failed switch.
         store.write_text(json.dumps({"runtime": "docker", "padding": "x" * 1024**2}))
         screen = run(f'wait-for docker-app; {SWITCH}; wait-for "Could not save the container runtime"')
