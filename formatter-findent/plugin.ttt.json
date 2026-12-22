@@ -1,7 +1,7 @@
 {
   "name": "formatter-findent",
   "displayName": "findent Formatter",
-  "description": "Auto-configure findentt for Fortran files",
+  "description": "Auto-configure findent for Fortran files",
   "version": "0.1.0",
   "author": "cfelipesp",
   "entry": "plugin.lua",
