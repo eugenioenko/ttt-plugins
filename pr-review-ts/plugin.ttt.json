@@ -1,0 +1,18 @@
+{
+  "name": "pr-review-ts",
+  "displayName": "PR Review TS",
+  "description": "TypeScript and JSX edition of PR Review, using native ttt widgets.",
+  "version": "0.1.0",
+  "author": "eugenioenko",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "panel.sidebar": true,
+    "commands": true,
+    "storage": true,
+    "system.exec": [
+      "gh"
+    ],
+    "panel.editor": true
+  }
+}

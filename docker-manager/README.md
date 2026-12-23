@@ -10,7 +10,7 @@ Manage Docker or Podman containers, images and volumes from the sidebar.
 | `Docker: Prune Containers` | | Remove all stopped containers |
 | `Docker: Prune Images` | | Remove all unused images |
 | `Docker: Prune Volumes` | | Remove all unused volumes |
-| `Docker: Switch Runtime (Docker / Podman)` | | Toggle the container runtime and save it to settings |
+| `Docker: Switch Runtime (Docker / Podman)` | | Switch between Docker and Podman |
 
 ## Sidebar Shortcuts
 
@@ -20,19 +20,11 @@ Manage Docker or Podman containers, images and volumes from the sidebar.
 | `Enter` | Expand / collapse |
 | Right-click | Context menu (start, stop, restart, remove) |
 
-## Settings
+## Container runtime
 
-Choose the container runtime in `settings.json`. Use `"docker"` (the default) or `"podman"`; any other value falls back to Docker.
+Docker is the default. Choose Docker or Podman in the **Runtime** dropdown at the bottom of the sidebar, or switch from the sidebar menu or command palette. Docker Manager remembers your choice in private plugin storage. Uninstalling the plugin clears it.
 
-```json
-{
-  "docker": {
-    "runtime": "podman"
-  }
-}
-```
-
-The Runtime footer at the bottom of the sidebar shows the active runtime. Click its selector to choose Docker or Podman; the current runtime has a checkmark. You can also switch from the sidebar menu or the command palette. After editing `settings.json` by hand, reload settings and refresh the sidebar with `R`.
+**Upgrading from 0.2.0?** Approve the new storage permission and select Podman again if you used it before. Docker Manager no longer reads or writes `settings.json`. You can remove the old `docker.runtime` key or an empty `"docker": {}` entry.
 
 ## Requirements
 

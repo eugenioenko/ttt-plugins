@@ -1,12 +1,14 @@
 local ttt = require("ttt")
+local automation = require("ttt.automation")
 local sys = require("ttt.system")
 
 -- State
-local results = {} -- grouped results: { {file=..., items={...}}, ... }
+local results = {} -- grouped results: { {file=..., label=..., items={...}}, ... }
 local total_count = 0
 local scanning = false
 local initialized = false
 local rg_missing = false
+local scan_error = nil
 local last_panel = nil
 
 -- Sanitize a string from ripgrep output for safe display.
@@ -58,16 +60,35 @@ local function extract_text(line, keyword)
 	return line:gsub("%s+$", "")
 end
 
+-- Keep absolute paths for navigation, but show workspace-relative labels.
+local function file_label(file, roots)
+	local sep = ttt.platform() == "windows" and "\\" or "/"
+	for _, root in ipairs(roots) do
+		local prefix = root:sub(-1) == sep and root or root .. sep
+		if file:sub(1, #prefix) == prefix then
+			local relative = file:sub(#prefix + 1)
+			if #roots > 1 then
+				local name = root:match("[^/\\]+$")
+				return name and name .. sep .. relative or file
+			end
+			return relative
+		end
+	end
+	return file
+end
+
 -- Parse ripgrep output and group by file
-local function parse_results(stdout)
+local function parse_results(stdout, roots)
 	local files = {} -- ordered list of file paths
 	local file_map = {} -- file_path -> { items = { ... } }
 	local count = 0
+	local seen = {} -- Overlapping workspace folders can produce duplicate matches.
 
-	for line in stdout:gmatch("[^\n]+") do
-		-- ripgrep format: file:line:column:matched text
-		local file, line_num, col, text = line:match("^(.-):(%-?%d+):(%-?%d+):(.*)$")
-		if file and line_num and text then
+	-- rg --null separates the absolute path from line:column:text, even if it contains colons.
+	for file, line_num, col, text in stdout:gmatch("([^%z]+)%z(%d+):(%d+):([^\n]*)\n") do
+		local id = file .. ":" .. line_num
+		if not seen[id] then
+			seen[id] = true
 			-- Sanitize raw text from ripgrep to remove control characters
 			text = sanitize_text(text)
 			local comment_type = detect_type(text)
@@ -79,23 +100,17 @@ local function parse_results(stdout)
 				display_text = comment_type
 			end
 
-			-- Sanitize file path and strip leading ./
-			file = sanitize_text(file)
-			if file:sub(1, 2) == "./" then
-				file = file:sub(3)
-			end
-
 			if not file_map[file] then
 				file_map[file] = { items = {} }
 				table.insert(files, file)
 			end
 
 			table.insert(file_map[file].items, {
+				id = id,
 				line = tonumber(line_num),
 				col = tonumber(col),
 				text = display_text,
 				type = comment_type,
-				file = file,
 			})
 			count = count + 1
 		end
@@ -106,6 +121,7 @@ local function parse_results(stdout)
 	for _, file_path in ipairs(files) do
 		table.insert(grouped, {
 			file = file_path,
+			label = sanitize_text(file_label(file_path, roots)),
 			items = file_map[file_path].items,
 		})
 	end
@@ -122,7 +138,7 @@ local function build_tree_items()
 		for i, item in ipairs(group.items) do
 			local icon = icons[item.type] or icons.TODO
 			table.insert(children, {
-				id = item.file .. ":" .. tostring(item.line),
+				id = item.id,
 				label = item.text,
 				icon = icon,
 				badge = ":" .. tostring(item.line),
@@ -130,10 +146,9 @@ local function build_tree_items()
 		end
 
 		-- Use file path as the parent node
-		local file_label = group.file
 		table.insert(tree, {
 			id = "file:" .. group.file,
-			label = file_label,
+			label = group.label,
 			expandable = true,
 			expanded = true,
 			badge = tostring(#group.items),
@@ -144,17 +159,10 @@ local function build_tree_items()
 	return tree
 end
 
--- Run the scan
-local function scan_workspace(panel)
-	if scanning then
-		return
-	end
-	scanning = true
-	rg_missing = false
-	ttt.log("Scanning workspace for TODOs...")
-
-	sys.exec_async("rg", {
+local function scan_folders(panel, roots)
+	local args = {
 		"--no-heading",
+		"--null",
 		"--line-number",
 		"--column",
 		"-g",
@@ -165,8 +173,12 @@ local function scan_workspace(panel)
 		"!vendor",
 		"-e",
 		"(TODO|FIXME|HACK|NOTE)[:\\s]",
-		".",
-	}, function(result)
+		"--",
+	}
+	for _, root in ipairs(roots) do
+		table.insert(args, root)
+	end
+	sys.exec_async("rg", args, function(result)
 		scanning = false
 
 		if result.exit_code == -1 then
@@ -175,23 +187,51 @@ local function scan_workspace(panel)
 			results = {}
 			total_count = 0
 			ttt.log("warn", "ripgrep (rg) is not installed. Install it to use TODO scanning.")
-		elseif result.exit_code == 0 then
-			results, total_count = parse_results(result.stdout)
-			ttt.log("Found " .. tostring(total_count) .. " TODOs in " .. tostring(#results) .. " files")
 		elseif result.exit_code == 1 then
 			-- rg returns 1 when no matches found
 			results = {}
 			total_count = 0
 			ttt.log("No TODOs found in workspace")
 		else
-			results = {}
-			total_count = 0
-			ttt.log("warn", "Scan failed: " .. result.stderr)
+			-- rg can return matches alongside an error reading another folder.
+			results, total_count = parse_results(result.stdout, roots)
+			if result.exit_code ~= 0 then
+				scan_error = "Scan incomplete. See Output for details."
+				ttt.log("warn", "Scan incomplete: " .. result.stderr)
+			else
+				ttt.log("Found " .. tostring(total_count) .. " TODOs in " .. tostring(#results) .. " files")
+			end
 		end
 
 		if panel then
 			panel:redraw()
 		end
+	end)
+end
+
+local function scan_workspace(panel)
+	if scanning then
+		return
+	end
+	scanning = true
+	rg_missing = false
+	scan_error = nil
+	ttt.log("Scanning workspace for TODOs...")
+
+	automation.run("session", "", function(session, err)
+		local roots = session and session.workspaces
+		if err or not roots or #roots == 0 then
+			-- Without an explicit path, rg could search the launch directory.
+			scanning = false
+			results, total_count = {}, 0
+			scan_error = err and "Could not read workspace folders" or "No workspace folders open"
+			ttt.log("warn", err or scan_error)
+			if panel then
+				panel:redraw()
+			end
+			return
+		end
+		scan_folders(panel, roots)
 	end)
 end
 
@@ -226,6 +266,13 @@ ttt.register({
 			if scanning then
 				panel:label({ text = "Scanning...", style = "muted" })
 				return
+			end
+
+			if scan_error then
+				panel:label({ text = scan_error, style = "warning", padding_left = 1 })
+				if total_count == 0 then
+					return
+				end
 			end
 
 			-- Handle rg not installed

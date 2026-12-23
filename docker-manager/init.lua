@@ -1,6 +1,6 @@
 local ttt = require("ttt")
 local sys = require("ttt.system")
-local settings = require("ttt.settings")
+local storage = require("ttt.storage")
 
 -- State
 local containers = {}
@@ -8,19 +8,31 @@ local images = {}
 local volumes = {}
 local loading = true
 local initialized = false
+local runtime_generation = 0
+local runtime
 
--- Container runtime
-local RUNTIME_KEY = "docker.runtime"
-
-local function runtime()
-	if settings.get(RUNTIME_KEY) == "podman" then
-		return "podman"
+local function current_runtime()
+	if not runtime then
+		local ok, value = pcall(storage.get, "runtime")
+		runtime = ok and value == "podman" and "podman" or "docker"
+		if not ok then
+			ttt.notify("Could not read the saved runtime. Using Docker. " .. tostring(value), "warn")
+		end
 	end
-	return "docker"
+	return runtime
 end
 
 local function exec(args, callback)
-	sys.exec_async(runtime(), args, callback)
+	sys.exec_async(current_runtime(), args, callback)
+end
+
+local function exec_refresh(args, callback)
+	local generation = runtime_generation
+	exec(args, function(result)
+		if generation == runtime_generation then
+			callback(result)
+		end
+	end)
 end
 
 -- Parse runtime output
@@ -35,7 +47,7 @@ local function parse_lines(stdout)
 end
 
 local function refresh_containers(panel)
-	exec(
+	exec_refresh(
 		{ "ps", "-a", "--format", "{{.Names}}\t{{.Status}}\t{{.Image}}\t{{.ID}}" },
 		function(result)
 			containers = {}
@@ -62,7 +74,7 @@ local function refresh_containers(panel)
 end
 
 local function refresh_images(panel)
-	exec({ "images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.ID}}" }, function(result)
+	exec_refresh({ "images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.ID}}" }, function(result)
 		images = {}
 		if result.exit_code == 0 then
 			for _, line in ipairs(parse_lines(result.stdout)) do
@@ -83,7 +95,7 @@ local function refresh_images(panel)
 end
 
 local function refresh_volumes(panel)
-	exec({ "volume", "ls", "--format", "{{.Name}}\t{{.Driver}}" }, function(result)
+	exec_refresh({ "volume", "ls", "--format", "{{.Name}}\t{{.Driver}}" }, function(result)
 		volumes = {}
 		if result.exit_code == 0 then
 			for _, line in ipairs(parse_lines(result.stdout)) do
@@ -249,8 +261,16 @@ local function cmd_refresh()
 end
 
 local function cmd_switch_runtime()
-	local next_runtime = runtime() == "docker" and "podman" or "docker"
-	settings.set(RUNTIME_KEY, next_runtime)
+	local next_runtime = current_runtime() == "docker" and "podman" or "docker"
+	local ok, err = pcall(storage.set, "runtime", next_runtime)
+	if not ok then
+		ttt.notify("Could not save the container runtime: " .. tostring(err), "error")
+		return
+	end
+	runtime = next_runtime
+	runtime_generation = runtime_generation + 1
+	containers, images, volumes = {}, {}, {}
+	loading = true
 	ttt.log("info", "container runtime: " .. next_runtime)
 	refresh_all(last_panel)
 	if last_panel then
@@ -259,7 +279,6 @@ local function cmd_switch_runtime()
 end
 
 local function render_runtime_footer(panel)
-	local active_runtime = runtime()
 	panel:divider()
 	panel:hstack({
 		height = 1,
@@ -268,13 +287,13 @@ local function render_runtime_footer(panel)
 		render = function(p)
 			p:label({ text = "Runtime", style = "muted" })
 			p:dropdown({
-				label = (active_runtime == "docker" and "Docker" or "Podman") .. " ▼",
+				label = (runtime == "docker" and "Docker" or "Podman") .. " ▼",
 				entries = {
-					{ label = "Docker", command = "docker", checked = active_runtime == "docker" },
-					{ label = "Podman", command = "podman", checked = active_runtime == "podman" },
+					{ label = "Docker", command = "docker", checked = runtime == "docker" },
+					{ label = "Podman", command = "podman", checked = runtime == "podman" },
 				},
 				on_menu = function(command)
-					if command ~= runtime() then
+					if command ~= runtime then
 						cmd_switch_runtime()
 					end
 				end,
@@ -493,7 +512,3 @@ ttt.register({
 		{ key = "ctrl+k r", command = "docker.refresh" },
 	},
 })
-
-ttt.on_uninstall(function()
-	settings.set(RUNTIME_KEY, nil)
-end)

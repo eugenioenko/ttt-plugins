@@ -1,0 +1,7 @@
+{
+  "extends": "ttt-plugins-ts/tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "." },
+  "tstl": { "luaBundleEntry": "src/main.tsx" },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}
