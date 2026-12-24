@@ -7,14 +7,10 @@ local extensions = {
   "f08", "F08", "f18", "F18", "fpp", "FPP", "pf", "PF"
 }
 
+
 ttt.on_install(function()
   for _, ext in ipairs(extensions) do
-    settings.set("formatters." .. ext, "findent")
+    settings.set_default("formatters." .. ext, "findent")
   end
 end)
 
-ttt.on_uninstall(function()
-  for _, ext in ipairs(extensions) do
-    settings.set("formatters." .. ext, nil)
-  end
-end)
