@@ -4,6 +4,8 @@ Auto-configures [findent](https://ratrabbit.nl/ratrabbit/findent/index.html) as 
 
 ## Requirements
 
+Requires TTT 2.0.0 or later (for `settings.set_default`).
+
 Install findent via your package manager:
 ```sh
 # Debian/Ubuntu
